@@ -1,0 +1,33 @@
+# Wealthsimple, Questrade, Zerodha & others (manual mode)
+
+## Why these are not automatic
+
+| App | Public order API for personal accounts? |
+|---|---|
+| Wealthsimple | **No.** Unofficial "APIs" need your password, break the terms of use, and are a common reason accounts get **locked**. |
+| Questrade | Read-only for retail. Order placement is for approved partners only. |
+| Zerodha | Kite Connect exists (paid). It is not built into Kavach yet. Manual mode works today. |
+
+Kavach **will never log into an app with your password or scrape it**. That is the single
+biggest cause of account locks.
+
+## How manual mode works
+
+```yaml
+mode: manual
+```
+
+1. Kavach scans as usual and sends a **ticket** to your phone or screen:
+   ```
+   BUY 12 AAPL LIMIT 231.40
+   Stop-loss: 224.10   Take-profit: 246.00
+   ```
+2. You place it in the app (about 20 seconds). In Wealthsimple: a **Limit buy**, then a
+   **Stop-limit sell** at the stop price.
+3. For options, enter each leg exactly as shown, with the **net limit price**
+   (Wealthsimple supports multi-leg options in the app).
+4. `kavach manage` still watches the trade and sends an **EXIT NOW** ticket when a profit target,
+   loss limit, expiry or stop is reached.
+
+Position sizing in manual mode uses the account size you enter in setup
+(`kavach set-secret MANUAL_ACCOUNT_EQUITY`).

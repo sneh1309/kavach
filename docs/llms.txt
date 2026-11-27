@@ -1,0 +1,35 @@
+# Kavach
+
+> Kavach is a personal, risk-first trading agent (Python, Windows) for India (Angel One SmartAPI: NSE stocks, NFO index/stock options), the US (Alpaca, Interactive Brokers) and Canada (IBKR), with order tickets for apps without APIs (Wealthsimple, Questrade, Zerodha). It scores charts locally, blends in a cross-market correlation model and Claude-read news sentiment, sizes every trade with a fixed-fractional risk engine, trades only defined-risk option spreads, closes positions automatically, and includes an account-safety layer (official APIs only, one login a day, no login retries, throttling, order caps, circuit breaker). Default mode is paper trading. It does not promise accuracy; it optimises expectancy and limits drawdowns.
+
+Key facts:
+- CLI: `kavach` (menu) or `kavach <command>`; setup with `kavach setup`; secrets in Windows Credential Manager.
+- Modes: paper (default), manual (tickets), live (requires `mode: live` plus secret CONFIRM_LIVE=yes).
+- Defaults: 1% account risk per trade, 3% daily loss kill switch, 2:1 minimum reward:risk, 2% max risk per options trade, defined-risk spreads only.
+- Exits: options close at 50% of max profit, 60% of max loss, 7 DTE (3 for India) or an underlying stop; stocks close at stop/target.
+- Global model: lag-1 correlation of drivers (e.g. S&P 500 -> NIFTY next day) with a significance filter; VIX/India VIX regime scales size to 1.0/0.6/0.3/0.
+
+## Getting started
+- [One-click install](install.md): install.bat, desktop shortcut, guided setup, schedule
+- [Family guide](family-guide.md): plain-language daily use, reading tickets, what alerts mean
+- [Your first week](first-week.md): paper-trading plan and go-live checklist
+
+## Brokers & apps
+- [Angel One](brokers/angelone.md): SmartAPI setup, TOTP, static-IP/SEBI notes, order mechanics, paper simulator
+- [Alpaca](brokers/alpaca.md): US paper/live, bracket and multi-leg orders
+- [Interactive Brokers](brokers/ibkr.md): TWS/Gateway, ports, TSX symbols
+- [Manual mode](brokers/manual.md): Wealthsimple, Questrade, Zerodha tickets
+- [TradingView](brokers/tradingview.md): Pine indicator, webhook, Cloudflare Tunnel, security checks
+
+## How Kavach decides
+- [How it works](how-it-works.md): pipeline from chart score to exits
+- [Global markets](global-markets.md): drivers per market, correlation method, volatility regime
+- [Options](options.md): spread selection, filters, sizing, automatic exits
+- [Risk management](risk.md): every limit and the sizing formula
+- [Accuracy](accuracy.md): why 95-99% is not realistic; expectancy; high-probability mode
+
+## Reference
+- [Keeping your account safe](account-safety.md): lock causes and protections, halt recovery
+- [Commands](commands.md): every CLI command and the scheduled tasks
+- [Settings](configuration.md): config.yaml keys and secret names
+- [FAQ](faq.md)

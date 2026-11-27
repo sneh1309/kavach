@@ -1,0 +1,167 @@
+"""Tests for exits, global markets, Angel One parsing, safety layer and India routing."""
+import datetime as dt
+import random
+
+import pytest
+
+from kavach import journal, safety
+from kavach.angelone import option_instruments, parse_expiry, underlying_name
+from kavach.engine import apply_macro, confluence_problems
+from kavach.exits import exit_reason_option, exit_reason_stock, spread_pnl
+from kavach.markets import market_is_open, market_of, risk_multiplier, score_from_series, yahoo_symbol
+from kavach.options_math import vertical_spread
+from kavach.strategy import Signal
+
+OPT = {"close_at_profit_pct": 50, "close_at_loss_pct": 60, "close_at_dte": 7}
+
+
+@pytest.fixture(autouse=True)
+def temp_db(tmp_path, monkeypatch):
+    monkeypatch.setattr(journal, "DB", tmp_path / "t.db")
+
+
+def plan(**kw):
+    base = {"strategy": "bull call debit spread", "qty": 2, "max_profit_per_contract": 300,
+            "max_loss_per_contract": 200, "expiry": (dt.date.today() + dt.timedelta(days=30)).isoformat(),
+            "underlying_stop": 95.0,
+            "legs": [{"symbol": "L", "side": "buy"}, {"symbol": "S", "side": "sell"}]}
+    return {**base, **kw}
+
+
+# ---------------- exits
+def test_exit_profit_target():
+    assert "profit" in exit_reason_option(plan(), 300, 100, dt.date.today(), OPT)   # 50% of 600
+
+
+def test_exit_loss_limit():
+    assert "loss" in exit_reason_option(plan(), -240, 100, dt.date.today(), OPT)    # 60% of 400
+
+
+def test_exit_expiry_week():
+    p = plan(expiry=(dt.date.today() + dt.timedelta(days=5)).isoformat())
+    assert "expiry" in exit_reason_option(p, 0, 100, dt.date.today(), OPT)
+
+
+def test_exit_underlying_stop_bull_and_bear():
+    assert "broke" in exit_reason_option(plan(), 0, 94, dt.date.today(), OPT)
+    bear = plan(strategy="bear put debit spread", underlying_stop=105.0)
+    assert "broke" in exit_reason_option(bear, 0, 106, dt.date.today(), OPT)
+    assert exit_reason_option(bear, 0, 100, dt.date.today(), OPT) is None
+
+
+def test_no_exit_when_fine():
+    assert exit_reason_option(plan(), 50, 100, dt.date.today(), OPT) is None
+
+
+def test_stock_exit():
+    p = {"side": "buy", "stop": 95, "target": 110}
+    assert "stop" in exit_reason_stock(p, 94.9)
+    assert "target" in exit_reason_stock(p, 110)
+    assert exit_reason_stock(p, 100) is None
+
+
+def test_spread_pnl_and_close_value():
+    pos = {"L": {"qty": 2, "price": 4.0, "pnl": 150}, "S": {"qty": -2, "price": 1.5, "pnl": -50}}
+    assert spread_pnl(plan(), pos) == (100, 2.5)
+    assert spread_pnl(plan(), {"L": pos["L"]}) == (None, None)
+
+
+# ---------------- India lot sizes
+def test_lot_size_multiplier():
+    r = vertical_spread(24000, 20 / 365, 0.065, 0.14, "call", 24000, 200, 24100, 150, multiplier=75)
+    assert r.max_loss == pytest.approx(50 * 75) and r.max_profit == pytest.approx(50 * 75)
+
+
+# ---------------- global markets
+def test_correlated_driver_pushes_score():
+    rnd = random.Random(7)
+    us = [rnd.gauss(0, 0.01) for _ in range(200)]
+    # India today follows US yesterday (+noise)
+    india = [0.0] + [0.8 * us[i - 1] + rnd.gauss(0, 0.003) for i in range(1, 200)]
+    us[-1] = 0.03                                    # big US rally last night
+    res = score_from_series(india, {"S&P 500": us})
+    assert res["drivers"][0]["corr"] > 0.8 and res["score"] > 0.9
+    us[-1] = -0.03
+    assert score_from_series(india, {"S&P 500": us})["score"] < -0.9
+
+
+def test_uncorrelated_driver_ignored():
+    rnd = random.Random(1)
+    home = [rnd.gauss(0, 0.01) for _ in range(200)]
+    noise = [rnd.gauss(0, 0.01) for _ in range(200)]
+    assert abs(score_from_series(home, {"noise": noise})["score"]) < 0.5
+
+
+def test_risk_multiplier_regimes():
+    assert risk_multiplier(12, (16, 22, 30))[0] == 1.0
+    assert risk_multiplier(18, (16, 22, 30))[0] == 0.6
+    assert risk_multiplier(25, (16, 22, 30))[0] == 0.3
+    assert risk_multiplier(40, (16, 22, 30))[0] == 0.0
+
+
+def test_macro_and_confluence():
+    s = apply_macro(Signal("X", "long", 70, 100, 2, 0.2), {"score": -0.8, "regime": "calm"}, 0.25)
+    assert s.score < 70
+    assert confluence_problems("long", None, {"score": -0.5})
+    assert confluence_problems("long", {"score": -0.6, "confidence": 0.8}, {"score": 0.2})
+    assert not confluence_problems("long", {"score": 0.4, "confidence": 0.8}, {"score": 0.3})
+
+
+def test_market_routing():
+    assert market_of("RELIANCE.NS") == "IN" and market_of("NIFTY") == "IN"
+    assert market_of("SHOP.TO") == "CA" and market_of("AAPL") == "US"
+    assert yahoo_symbol("BANKNIFTY") == "^NSEBANK"
+
+
+def test_market_hours():
+    utc = dt.timezone.utc
+    assert market_is_open("IN", dt.datetime(2026, 11, 26, 5, 0, tzinfo=utc))       # Thu 10:30 IST
+    assert not market_is_open("IN", dt.datetime(2026, 11, 28, 5, 0, tzinfo=utc))   # Saturday
+    assert market_is_open("US", dt.datetime(2026, 11, 25, 15, 0, tzinfo=utc))      # Wed 10:00 ET
+    assert not market_is_open("US", dt.datetime(2026, 11, 25, 22, 0, tzinfo=utc))  # after close
+
+
+# ---------------- Angel One instrument parsing
+def test_angel_instruments():
+    today = dt.date(2026, 11, 27)
+    master = [
+        {"token": "1", "symbol": "NIFTY29DEC2624000CE", "name": "NIFTY", "expiry": "29DEC2026",
+         "strike": "2400000.000000", "lotsize": "75", "instrumenttype": "OPTIDX", "exch_seg": "NFO"},
+        {"token": "2", "symbol": "NIFTY29DEC2624000PE", "name": "NIFTY", "expiry": "29DEC2026",
+         "strike": "2400000.000000", "lotsize": "75", "instrumenttype": "OPTIDX", "exch_seg": "NFO"},
+        {"token": "3", "symbol": "NIFTY29DEC2630000CE", "name": "NIFTY", "expiry": "29DEC2026",
+         "strike": "3000000.000000", "lotsize": "75", "instrumenttype": "OPTIDX", "exch_seg": "NFO"},
+        {"token": "4", "symbol": "NIFTY01DEC2624000CE", "name": "NIFTY", "expiry": "01DEC2026",
+         "strike": "2400000.000000", "lotsize": "75", "instrumenttype": "OPTIDX", "exch_seg": "NFO"},
+    ]
+    rows = option_instruments(master, "NIFTY", 10, 45, 24050, today)
+    assert {r["token"] for r in rows} == {"1", "2"}        # far strike + too-near expiry dropped
+    assert rows[0]["_strike"] == 24000 and {r["_kind"] for r in rows} == {"call", "put"}
+    assert parse_expiry("29DEC2026") == dt.date(2026, 12, 29)
+    assert underlying_name("RELIANCE.NS") == "RELIANCE" and underlying_name("BANKNIFTY") == "BANKNIFTY"
+
+
+# ---------------- safety
+def test_circuit_breaker_and_resume():
+    for _ in range(3):
+        safety.record_result(False, "boom")
+    with pytest.raises(safety.TradingHalted):
+        safety.check_can_trade()
+    safety.resume()
+    safety.check_can_trade()
+
+
+def test_daily_order_cap(monkeypatch):
+    monkeypatch.setattr(safety, "_cfg", lambda: {"max_orders_per_day": 2, "min_seconds_between_orders": 0})
+    safety.record_order(True)
+    safety.record_order(True)
+    with pytest.raises(safety.TradingHalted):
+        safety.check_can_trade()
+
+
+def test_login_freeze_until_unlock():
+    journal.state_set("login_frozen:angelone", "bad totp")
+    with pytest.raises(safety.TradingHalted):
+        safety.login_allowed("angelone")
+    safety.unlock("angelone")
+    safety.login_allowed("angelone")

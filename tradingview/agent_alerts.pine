@@ -1,0 +1,35 @@
+//@version=6
+// Personal Trading Agent - alert trigger.
+// Same trend/momentum logic as the Python agent, so TradingView and the agent agree.
+// The alert is only a TRIGGER: the agent re-checks price, news and risk before any order.
+indicator("Agent Alerts", overlay=true)
+
+passphrase = input.string("CHANGE_ME", "Webhook passphrase (same as WEBHOOK_PASSPHRASE)")
+prefer     = input.string("stock", "Preferred trade", options=["stock", "options"])
+
+e20  = ta.ema(close, 20)
+e50  = ta.ema(close, 50)
+s200 = ta.sma(close, 200)
+r    = ta.rsi(close, 14)
+[m, s, _] = ta.macd(close, 12, 26, 9)
+
+bull = e20 > e50 and close > s200 and m > s and r > 50 and r < 70
+bear = e20 < e50 and close < s200 and m < s and r < 50 and r > 30
+
+buySignal  = bull and not bull[1]
+sellSignal = bear and not bear[1]
+
+plot(e20, "EMA20", color.teal)
+plot(e50, "EMA50", color.orange)
+plot(s200, "SMA200", color.gray)
+plotshape(buySignal,  "Bull", shape.triangleup,   location.belowbar, color.green, size=size.small)
+plotshape(sellSignal, "Bear", shape.triangledown, location.abovebar, color.red,   size=size.small)
+
+msg(action) =>
+    '{"passphrase":"' + passphrase + '","symbol":"' + syminfo.ticker + '","action":"' + action +
+     '","price":' + str.tostring(close) + ',"strategy":"' + prefer + '"}'
+
+if buySignal
+    alert(msg("buy"), alert.freq_once_per_bar_close)
+if sellSignal
+    alert(msg("sell"), alert.freq_once_per_bar_close)

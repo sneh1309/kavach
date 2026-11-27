@@ -1,0 +1,115 @@
+# ---------------------------------------------------------------
+#  KAVACH - settings.  Secrets (keys, PIN) never go here:
+#     kavach setup        (guided)   or   kavach set-secret NAME
+# ---------------------------------------------------------------
+
+# paper  = practice money (DEFAULT - start here)
+#          US: Alpaca/IBKR paper account | India: Kavach's built-in simulator
+# manual = Kavach only sends you order tickets; you place them yourself
+#          (Wealthsimple, Questrade, Zerodha app, anything without an API)
+# live   = real money. Also requires the secret CONFIRM_LIVE=yes
+mode: paper
+
+# Default broker, plus a broker per market. Brokers: alpaca | ibkr | angelone
+broker: alpaca
+broker_by_market:
+  IN: angelone
+default_market: US
+
+# Price data: alpaca (US) | yfinance. India & Canada always use yfinance (free, read-only).
+data_provider: alpaca
+
+# Ask before every NEW order (CLI) / queue webhook & scheduled orders for approval.
+require_confirmation: true
+
+# Only these symbols can ever be traded. India: add .NS (RELIANCE.NS) or index names.
+watchlist:
+  - SPY
+  - QQQ
+  - AAPL
+  - MSFT
+  - NVDA
+  - AMZN
+  - META
+  - GOOGL
+  - NIFTY
+  - BANKNIFTY
+  - RELIANCE.NS
+  - HDFCBANK.NS
+  - ICICIBANK.NS
+  - INFY.NS
+  - TCS.NS
+
+risk:
+  risk_per_trade_pct: 1.0        # max % of account lost on ONE trade
+  max_position_pct: 10.0         # max % of account in one position
+  max_daily_loss_pct: 3.0        # KILL SWITCH: no new trades after this loss today
+  max_open_positions: 5
+  max_trades_per_day: 4
+  min_reward_risk: 2.0           # target must be >= 2x the stop distance
+  atr_stop_multiple: 1.5         # stop = entry - 1.5 x ATR(14)
+  min_cash_buffer_pct: 20.0      # always keep 20% cash
+
+options:
+  enabled: true
+  style: auto                    # auto | credit_only (higher win-rate) | debit_only
+  defined_risk_only: true        # never sell naked options
+  max_premium_risk_pct: 2.0      # max % of account at risk per options trade
+  min_dte: 21
+  max_dte: 60
+  max_bid_ask_spread_pct: 10.0
+  min_option_price: 0.20
+  spread_width_strikes: 1
+  long_delta: 0.55               # debit spread long leg
+  short_delta: 0.30              # short leg (0.15-0.20 = higher win rate, smaller wins)
+  close_at_profit_pct: 50        # exit at 50% of max profit
+  close_at_loss_pct: 60          # exit at 60% of max loss
+  close_at_dte: 7                # exit before expiry week
+
+# Per-market overrides (India: weekly/monthly NSE expiries, rupee prices)
+options_by_market:
+  IN:
+    min_dte: 10
+    max_dte: 45
+    min_option_price: 2.0
+    max_bid_ask_spread_pct: 5.0
+    risk_free_rate: 0.065
+    close_at_dte: 3
+
+strategy:
+  min_score_to_trade: 60         # 0-100 signal strength required
+  news_weight: 0.20
+  use_global_markets: true       # US -> India, crude, dollar, VIX... (free, no tokens)
+  global_weight: 0.25
+  require_confluence: true       # chart, news and global markets must not disagree
+
+exits:
+  auto_close: true               # exit manager closes positions itself (false = sends tickets)
+
+safety:                          # protects your broker account from being flagged/locked
+  api_calls_per_second: 2
+  angel_calls_per_second: 1
+  max_orders_per_day: 20         # includes exits; far below any exchange threshold
+  min_seconds_between_orders: 3
+  max_consecutive_errors: 3      # then trading halts until: kavach resume
+
+llm:
+  enabled: true
+  # News reader. Auto-updated weekly to the newest model in this family (`kavach update-model`).
+  # Cheaper: family claude-haiku / model claude-haiku-5-5
+  family: claude-opus
+  model: claude-opus-5-5
+  effort: low
+  max_calls_per_day: 25
+  max_headlines_per_symbol: 8
+
+notifications:
+  # Phone alerts via the free ntfy app. The topic name is a SECRET (anyone who knows it can read
+  # your alerts), so it is stored by `kavach setup` in Credential Manager, not here.
+  ntfy_topic: ""
+
+webhook:
+  host: 127.0.0.1
+  port: 8787
+  allowed_ips: [52.89.214.238, 34.212.75.30, 54.218.53.128, 52.32.178.7]   # TradingView
+  max_requests_per_minute: 20

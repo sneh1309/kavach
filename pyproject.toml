@@ -1,0 +1,38 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "kavach-trading"
+version = "1.0.0"
+description = "Kavach - personal trading agent with risk-first stocks & options, global-market context and account-safety guards"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+dependencies = [
+  "requests>=2.32",
+  "charset_normalizer>=3.3",
+  "pyyaml>=6.0",
+  "python-dotenv>=1.0",
+  "anthropic>=0.70",
+  "fastapi>=0.115",
+  "uvicorn>=0.30",
+  "keyring>=25.0",
+  "yfinance>=0.2.50",
+  "curl_cffi>=0.15",
+  "tzdata>=2024.1",
+  "smartapi-python>=1.4",
+  "pyotp>=2.9",
+  "logzero>=1.7",
+  "websocket-client>=1.8",
+]
+
+[project.optional-dependencies]
+ibkr = ["ib_async>=1.0"]
+dev = ["pytest>=8.0", "httpx>=0.27", "mkdocs-material>=9.5"]
+
+[project.scripts]
+kavach = "kavach.__main__:entry"
+
+[tool.setuptools]
+packages = ["kavach"]

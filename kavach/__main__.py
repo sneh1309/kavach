@@ -1,0 +1,282 @@
+"""KAVACH - your trading shield.   Type `kavach` alone for the easy menu.
+
+  kavach setup               guided first-time setup (keys stored encrypted)
+  kavach status              accounts, risk limits, safety state
+  kavach markets [IN|US|CA]  how world markets moved and what it means today
+  kavach analyze SYMBOL      full analysis + trade plans (no order)
+  kavach trade SYMBOL [n]    analyse and place plan n (asks you first)
+  kavach scan                check the whole watchlist
+  kavach autoscan            scan + queue best trades for approval (scheduled)
+  kavach manage              check open trades and close at profit/stop/expiry (scheduled)
+  kavach pending | approve ID | reject ID
+  kavach journal             trade history
+  kavach backtest SYMBOL     how the signal did on past years
+  kavach serve               TradingView webhook receiver
+  kavach update-model        move the news-reader to the newest Claude model
+  kavach usage               Claude tokens used per day
+  kavach resume              restart trading after a safety halt
+  kavach unlock angelone     allow Angel One login again after a failed login
+  kavach set-secret NAME     store one secret in Windows Credential Manager
+"""
+from __future__ import annotations
+
+import getpass
+import json
+import re
+import secrets
+import sys
+
+from . import engine, journal, safety
+from .config import ROOT, get_secret, set_secret, settings
+from .markets import describe, global_context, market_of
+
+BANNER = r"""
+  _  __                     _
+ | |/ /__ ___ ____ _ __ ___| |__     KAVACH  - your trading shield
+ | ' </ _` \ V / _` / _/ _ \ '_ \    risk first. profits second.
+ |_|\_\__,_|\_/\__,_\__\___/_| |_|
+"""
+
+
+def _broker(symbol=None):
+    from .brokers import get_broker
+    return get_broker(symbol)
+
+
+def _markets_in_use() -> list[str]:
+    return sorted({market_of(s) for s in settings()["watchlist"]})
+
+
+# ----------------------------------------------------------------------------- commands
+def cmd_status():
+    cfg = settings()
+    print(f"Mode: {cfg['mode'].upper()}")
+    from .risk import account_gates
+    for m in _markets_in_use():
+        sample = next(s for s in cfg["watchlist"] if market_of(s) == m)
+        try:
+            b = _broker(sample)
+            a = b.account()
+            cur = "₹" if m == "IN" else "$"
+            print(f"[{m}] {b.name}: equity {cur}{a.equity:,.0f}  cash {cur}{a.cash:,.0f}  "
+                  f"today {cur}{a.day_pnl:,.0f}  open {a.open_positions}  trades today {a.trades_today}")
+            print("     limits:", account_gates(a, cfg["risk"]) or "all clear")
+        except Exception as e:
+            print(f"[{m}] not connected: {e}")
+    halted = journal.state_get("halted")
+    print("Safety:", f"HALTED - {halted}" if halted else "OK")
+
+
+def cmd_scan(auto: bool, market: str | None = None):
+    cfg = settings()
+    accounts = {}
+    from .markets import market_is_open
+    symbols = [s for s in cfg["watchlist"] if not market or market_of(s) == market]
+    if auto and market and not market_is_open(market):
+        print(f"{market} market is closed now - nothing to do")
+        return
+    for sym in symbols:
+        try:
+            b = _broker(sym)
+            acct = accounts.get(b.name) or b.account()
+            accounts[b.name] = acct
+            r = engine.analyze(sym, acct)
+        except Exception as e:
+            print(f"{sym}: error {e}")
+            continue
+        if r["tradeable"] and any(p["ok"] for p in r["plans"]):
+            engine.print_report(r)
+            if auto:
+                idx = next(i for i, p in enumerate(r["plans"]) if p["ok"])
+                print(engine.execute(b, r, idx, interactive=False))
+                accounts.pop(b.name, None)
+        else:
+            why = "; ".join(r.get("blocked", [])) or "signal not strong enough"
+            print(f"{sym:<14} {r['direction']:<6} score {r['score']:>5}  - no trade ({why})")
+
+
+def cmd_manage(only_open: bool = False):
+    from .exits import manage
+    from .markets import market_is_open
+    seen = set()
+    for m in _markets_in_use() or ["US"]:
+        if only_open and not market_is_open(m):
+            continue
+        sample = next((s for s in settings()["watchlist"] if market_of(s) == m), None)
+        b = _broker(sample)
+        if b.name in seen:
+            continue
+        seen.add(b.name)
+        for line in manage(b):
+            print(f"[{b.name}] {line}")
+
+
+def cmd_setup():
+    print(BANNER)
+    print("Welcome! I'll ask for your keys one at a time. What you type is hidden and saved\n"
+          "encrypted in Windows Credential Manager - never in a file, never sent anywhere else.\n"
+          "Press Enter to skip anything you don't use.\n")
+
+    def ask(name, prompt, hidden=True):
+        have = " (already saved - Enter keeps it)" if get_secret(name) else ""
+        val = (getpass.getpass if hidden else input)(f"  {prompt}{have}: ").strip()
+        if val:
+            set_secret(name, val)
+
+    if input("Do you trade INDIAN stocks/options with Angel One? (y/n): ").lower().startswith("y"):
+        print("\n  Get these from smartapi.angelone.in -> 'Create an App' (API key),\n"
+              "  your Angel One client ID, your 4-digit PIN, and the TOTP secret shown\n"
+              "  when you enable TOTP at smartapi.angelone.in/enable-totp.")
+        ask("ANGEL_API_KEY", "SmartAPI API key")
+        ask("ANGEL_CLIENT_CODE", "Client ID (e.g. A123456)", hidden=False)
+        ask("ANGEL_PIN", "4-digit PIN")
+        ask("ANGEL_TOTP_SECRET", "TOTP secret (the long code, not the 6 digits)")
+        ask("PAPER_EQUITY_IN", "Practice money for paper mode in rupees (e.g. 500000)", hidden=False)
+    if input("\nDo you trade US stocks/options with Alpaca? (y/n): ").lower().startswith("y"):
+        print("  Get PAPER keys at app.alpaca.markets -> Paper Trading -> API Keys.")
+        ask("ALPACA_API_KEY", "Alpaca API key ID")
+        ask("ALPACA_SECRET_KEY", "Alpaca secret key")
+    if input("\nUse Claude to read the news? (small cost, recommended) (y/n): ").lower().startswith("y"):
+        print("  Get a key at platform.claude.com -> API Keys. Set a monthly limit there (e.g. $5).")
+        ask("ANTHROPIC_API_KEY", "Claude API key")
+    if not get_secret("WEBHOOK_PASSPHRASE"):
+        set_secret("WEBHOOK_PASSPHRASE", secrets.token_urlsafe(24))
+    if input("\nPhone alerts with the free 'ntfy' app? (y/n): ").lower().startswith("y"):
+        topic = get_secret("NTFY_TOPIC") or "kavach-" + secrets.token_hex(12)
+        set_secret("NTFY_TOPIC", topic)   # kept secret: anyone with the name can read your alerts
+        print(f"  Install 'ntfy' on your phone and subscribe to:  {topic}")
+    print("\nDone! You are in PAPER (practice) mode. Try:  kavach status   then   kavach scan\n")
+
+
+def cmd_menu():
+    print(BANNER)
+    items = [
+        ("Check my account", lambda: cmd_status()),
+        ("What are world markets doing today?", lambda: [print(describe(global_context(m)))
+                                                          for m in _markets_in_use()]),
+        ("Find trades for today", lambda: cmd_scan(False)),
+        ("Analyse one stock", lambda: main(["analyze",
+                                            input("Symbol (e.g. RELIANCE.NS, NIFTY, AAPL): ").strip()])),
+        ("Trades waiting for my approval", lambda: main(["pending"])),
+        ("Approve a trade", lambda: main(["approve", input("Number: ").strip()])),
+        ("Check open trades / close if needed", lambda: cmd_manage()),
+        ("My trade history", lambda: main(["journal"])),
+        ("Setup / change keys", lambda: cmd_setup()),
+    ]
+    while True:
+        print()
+        for i, (label, _) in enumerate(items, 1):
+            print(f"  {i}. {label}")
+        print("  0. Exit")
+        choice = input("\nChoose a number: ").strip()
+        if choice in ("0", "q", ""):
+            return
+        if choice.isdigit() and 1 <= int(choice) <= len(items):
+            try:
+                items[int(choice) - 1][1]()
+            except Exception as e:
+                print(f"\nSomething went wrong: {e}\n(Nothing was sent to your broker.)")
+            input("\nPress Enter to go back to the menu...")
+
+
+# ----------------------------------------------------------------------------- dispatcher
+def main(argv: list[str]) -> None:
+    if not argv or argv[0] == "menu":
+        return cmd_menu()
+    if argv[0] in ("-h", "--help", "help"):
+        print(__doc__)
+        return
+    cmd, args = argv[0], argv[1:]
+    cfg = settings()
+
+    if cmd == "setup":
+        cmd_setup()
+    elif cmd == "set-secret":
+        set_secret(args[0], getpass.getpass(f"{args[0]} (hidden): "))
+        print("saved to Windows Credential Manager")
+    elif cmd == "status":
+        cmd_status()
+    elif cmd == "markets":
+        for m in ([args[0].upper()] if args else _markets_in_use()):
+            print(describe(global_context(m)))
+    elif cmd == "analyze":
+        sym = args[0].upper()
+        engine.print_report(engine.analyze(sym, _broker(sym).account()))
+    elif cmd == "trade":
+        sym = args[0].upper()
+        b = _broker(sym)
+        r = engine.analyze(sym, b.account())
+        engine.print_report(r)
+        if r["plans"]:
+            idx = int(args[1]) if len(args) > 1 else next((i for i, p in enumerate(r["plans"]) if p["ok"]), 0)
+            print(engine.execute(b, r, idx, interactive=True))
+    elif cmd in ("scan", "autoscan"):
+        cmd_scan(cmd == "autoscan", args[0].upper() if args else None)
+    elif cmd == "manage":
+        cmd_manage(only_open="--open-only" in args)
+    elif cmd == "pending":
+        rows = journal.list_pending()
+        for pid, ts, t in rows:
+            p = t["report"]["plans"][t["plan_index"]]
+            print(f"#{pid} {ts} {t['report']['symbol']} {p['kind']} qty={p['qty']} risk={p['risk']}")
+        if not rows:
+            print("nothing waiting")
+    elif cmd in ("approve", "reject"):
+        t = journal.set_pending(int(args[0]), "approved" if cmd == "approve" else "rejected")
+        if not t:
+            print("no such pending order")
+        elif cmd == "approve":
+            sym = t["report"]["symbol"]
+            b = _broker(sym)
+            r = engine.analyze(sym, b.account())   # fresh prices: never execute a stale ticket
+            engine.print_report(r)
+            kind = t["report"]["plans"][t["plan_index"]]["kind"]
+            idx = next((i for i, p in enumerate(r["plans"]) if p["kind"] == kind), None)
+            print("setup no longer valid" if idx is None else engine.execute(b, r, idx, interactive=True))
+        else:
+            print("rejected")
+    elif cmd == "journal":
+        for row in journal.recent_trades():
+            print(row)
+    elif cmd == "backtest":
+        from .backtest import run
+        from .data import get_bars
+        print(json.dumps(run(get_bars(args[0].upper(), days=1500), cfg["strategy"]["min_score_to_trade"],
+                             cfg["risk"]["atr_stop_multiple"], cfg["risk"]["min_reward_risk"],
+                             cfg["risk"]["risk_per_trade_pct"]), indent=2))
+    elif cmd == "serve":
+        import uvicorn
+        wh = cfg["webhook"]
+        uvicorn.run("kavach.webhook:app", host=wh["host"], port=wh["port"], log_level="info")
+    elif cmd == "update-model":
+        from .llm import update_model
+        print(update_model())
+    elif cmd == "usage":
+        print("day | calls | input tokens | output tokens")
+        for row in journal.llm_usage():
+            print(row)
+    elif cmd == "resume":
+        safety.resume()
+        print("safety halt cleared - trading allowed again")
+    elif cmd == "unlock":
+        safety.unlock(args[0] if args else "angelone")
+        print("login unfrozen. Double-check your PIN/TOTP secret before the next run.")
+    else:
+        print(f"unknown command {cmd}\n{__doc__}")
+
+
+def entry() -> None:
+    import logging
+    import warnings
+    warnings.filterwarnings("ignore")                       # library noise confuses non-technical users
+    for name in ("yfinance", "logzero_default", "urllib3"):
+        logging.getLogger(name).setLevel(logging.CRITICAL)
+    try:
+        sys.stdout.reconfigure(encoding="utf-8")
+    except Exception:
+        pass
+    main(sys.argv[1:])
+
+
+if __name__ == "__main__":
+    entry()
