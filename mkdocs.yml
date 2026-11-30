@@ -26,6 +26,7 @@ theme:
     - content.code.copy
 nav:
   - Home: index.md
+  - Autopilot (auto-trading): autopilot.md
   - Getting started:
       - One-click install: install.md
       - Family guide (simple): family-guide.md

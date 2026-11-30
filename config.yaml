@@ -99,6 +99,27 @@ safety:                          # protects your broker account from being flagg
   min_seconds_between_orders: 3
   max_consecutive_errors: 3      # then trading halts until: kavach resume
 
+# ---------------------------------------------------------------- AUTOPILOT (kavach autotrade)
+# Trades options on ONE underlying all day by itself: entry, stop-loss, target, trailing stop,
+# square-off before the close. Option BUYING only (max loss = premium paid).
+autotrader:
+  underlying: NIFTY              # NIFTY (weekly expiry) or BANKNIFTY (monthly)
+  live: false                    # real money also needs mode: live + CONFIRM_LIVE=yes + a proven edge
+  capital: 500000                # rupees the Autopilot may use
+  risk_per_trade_pct: 1.0        # losing the stop-loss costs at most this % of capital
+  max_premium_pct: 20.0          # never spend more than this % of capital on one trade
+  max_trades_per_day: 3
+  max_losses_per_day: 2          # stop for the day after 2 losing trades
+  daily_loss_pct: 2.0            # or after losing 2% of capital
+  opening_range_min: 30          # watch the first 30 minutes before trading
+  entry_end: "14:30"             # no new trades after this time
+  square_off: "15:15"            # everything closed by this time (unless held overnight)
+  strike_offset: -1              # -1 = one strike in the money, 0 = at the money
+  stop_loss_pct: 25              # exit if the option falls 25%
+  target_pct: 50                 # take profit at +50%
+  allow_overnight: true          # only with profit + strong aligned news + world markets
+  require_edge_for_live: true    # live trading refused unless the backtest shows an edge
+
 llm:
   enabled: true
   # News reader. Auto-updated weekly to the newest model in this family (`kavach update-model`).

@@ -11,6 +11,8 @@ Personal trading agent. Python 3.10+, Windows. Package `kavach/`, CLI `kavach` (
 - `exits.py`: automatic exits for options spreads and stocks
 - `safety.py`: throttling, order cap, circuit breaker, login freeze
 - `brokers.py` (Alpaca, IBKR, Manual, PaperBroker) and `angelone.py` (Angel One SmartAPI SDK)
+- `autotrader.py`: Autopilot engine (pure: signals, patterns, sizing, exits, overnight rule, replay/backtest/walk-forward); `autopilot.py`: unattended live/paper runner + Angel One executor with broker-side stop-loss
+- `dashboard.py` + `static/dashboard.html`: live chart and paper trading UI
 - `llm.py`: Claude news sentiment (cached, capped) and weekly model update
 - `journal.py`: SQLite store in `data/`
 - `docs/`: MkDocs site (GitHub Pages); `docs/llms.txt` is the AI-readable index
@@ -27,5 +29,5 @@ Personal trading agent. Python 3.10+, Windows. Package `kavach/`, CLI `kavach` (
 4. Never add login retry loops. A failed broker login must freeze (`safety.login_failed`).
 5. Options must stay defined-risk (no naked short legs). India: buy leg first on entry, short leg first on exit.
 6. Do not claim or market accuracy percentages; report backtest/journal numbers.
-7. Do not run `kavach trade`, `approve`, `autoscan` or `manage` on the user's behalf. They place or close orders.
+7. Do not run `kavach trade`, `approve`, `autoscan`, `manage` or live `autotrade` on the user's behalf (replay/backtest are fine). They place or close orders.
 8. Keep new logic pure and unit-tested where possible; run the tests before finishing.

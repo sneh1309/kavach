@@ -25,6 +25,11 @@ function New-KavachTask($name, $arguments, $trigger) {
 New-KavachTask "Kavach-Scan-India" "autoscan IN" (New-ScheduledTaskTrigger -Daily -At (Local-Time 9 45 "India Standard Time"))
 New-KavachTask "Kavach-Scan-US"    "autoscan US" (New-ScheduledTaskTrigger -Daily -At (Local-Time 10 0 "Eastern Standard Time"))
 
+# Autopilot (only if you enable it with -Autopilot): starts 09:05 IST, stops by itself after the close
+if ($args -contains "-Autopilot") {
+    New-KavachTask "Kavach-Autopilot-India" "autotrade" (New-ScheduledTaskTrigger -Daily -At (Local-Time 9 5 "India Standard Time"))
+}
+
 # Exit manager every 15 minutes, all day; it only acts for markets that are open
 $t = New-ScheduledTaskTrigger -Once -At (Get-Date).Date -RepetitionInterval (New-TimeSpan -Minutes 15) `
      -RepetitionDuration (New-TimeSpan -Days 3650)

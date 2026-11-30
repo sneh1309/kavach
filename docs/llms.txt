@@ -10,6 +10,9 @@ Key facts:
 - Exits: options close at 50% of max profit, 60% of max loss, 7 DTE (3 for India) or an underlying stop; stocks close at stop/target.
 - Global model: lag-1 correlation of drivers (e.g. S&P 500 -> NIFTY next day) with a significance filter; VIX/India VIX regime scales size to 1.0/0.6/0.3/0.
 
+## Autopilot
+- [Autopilot](autopilot.md): hands-free intraday NIFTY options (opening-range breakout + trend + momentum + patterns + volume + world markets + news), SL 25%/target 50%/trailing, 15:15 square-off, strict overnight-hold rule, broker-side stop-loss, 60-day backtest and walk-forward results, research library stack
+
 ## Getting started
 - [One-click install](install.md): install.bat, desktop shortcut, guided setup, schedule
 - [Family guide](family-guide.md): plain-language daily use, reading tickets, what alerts mean

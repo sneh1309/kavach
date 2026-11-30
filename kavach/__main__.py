@@ -13,6 +13,10 @@
   kavach backtest SYMBOL [long|short]  how the signal did on past years
   kavach edge [SYMBOL] [--refresh]     which symbols have a proven edge (the edge gate)
   kavach serve               TradingView webhook receiver
+  kavach autotrade [--paper]           AUTOPILOT: trades NIFTY options all day by itself, stops at close
+  kavach autotrade --replay YYYY-MM-DD replay a past day candle by candle with the full decision log
+  kavach autotrade --backtest          replay ~60 days and report win rate, R, worst day, drawdown
+  kavach autotrade --walkforward       tune on older days, judge on unseen recent days (honest check)
   kavach dashboard           live chart + paper trading in your browser (http://127.0.0.1:8788)
   kavach update-model        move the news-reader to the newest Claude model
   kavach usage               Claude tokens used per day
@@ -270,6 +274,26 @@ def main(argv: list[str]) -> None:
     elif cmd == "edge":
         syms = [a.upper() for a in args if not a.startswith("--")] or cfg["watchlist"]
         cmd_edge(syms, "--refresh" in args)
+    elif cmd == "autotrade":
+        from .autopilot import autopilot_cfg, run_session
+        acfg = autopilot_cfg()
+        if "--replay" in args or "--backtest" in args or "--walkforward" in args:
+            import datetime as dt
+            from .angelone import scrip_master
+            from .autotrader import backtest, load_history, replay_day, walk_forward
+            master, hist = scrip_master(), load_history(acfg["underlying"])
+            if "--replay" in args:
+                day = dt.date.fromisoformat(args[args.index("--replay") + 1])
+                print(f"Replaying {acfg['underlying']} on {day} (paper, modelled premiums, real candles)\n")
+                eng = replay_day(day, *hist, master, acfg, log=lambda t, m: print(f"[{t:%H:%M}] {m}"))
+                print(f"\nDay result: {eng.trades} trade(s), P&L ₹{eng.pnl:,.0f}")
+            elif "--backtest" in args:
+                print(json.dumps(backtest(acfg, master, hist), indent=2, default=str))
+            else:
+                print("Walk-forward: choosing settings on older days, testing on unseen recent days...\n")
+                print(json.dumps(walk_forward(acfg, master, hist), indent=2, default=str))
+        else:
+            run_session(force_paper="--paper" in args)
     elif cmd == "dashboard":
         import uvicorn
         print("Kavach Live: open http://127.0.0.1:8788 in your browser (Ctrl+C to stop)")

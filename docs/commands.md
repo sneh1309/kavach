@@ -18,6 +18,8 @@ Type `kavach` alone for the numbered menu. Every command also works directly:
 | `kavach journal` | Last 20 trades | no |
 | `kavach backtest SYMBOL [long\|short]` | Win rate, expectancy, drawdown on 4–6 years | no |
 | `kavach edge [SYMBOL] [--refresh]` | The edge gate: which symbols/directions are allowed and why | no |
+| `kavach autotrade [--paper]` | **Autopilot**: trades NIFTY options all day by itself, stops at close ([details](autopilot.md)) | yes (paper by default) |
+| `kavach autotrade --replay DATE` / `--backtest` / `--walkforward` | Replay a past day with every decision; 60-day results; honest tuning check | no |
 | `kavach dashboard` | Live chart, Kavach's decision and paper trading in your browser at http://127.0.0.1:8788 (paper simulator only) | paper only |
 | `kavach serve` | Start the TradingView webhook receiver | queued |
 | `kavach update-model` | Switch the news reader to the newest Claude model | no |
