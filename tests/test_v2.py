@@ -214,3 +214,64 @@ def test_neutral_news_and_markets_do_not_change_score():
     assert apply_news(s, {"score": 0.0, "confidence": 0.0, "source": "none"}, 0.2).score == 70
     assert apply_macro(Signal("X", "long", 70, 100, 2, 0.2), {"score": 0.4, "regime": "c"}, 0.25).score == 80
     assert apply_macro(Signal("X", "short", 70, 100, 2, 0.2), {"score": 0.4, "regime": "c"}, 0.25).score == 60
+
+
+# ---------------- bug fixes: index plans, realistic paper fills
+def test_index_symbols_never_get_stock_plans(monkeypatch):
+    from kavach import engine
+    from kavach.config import settings
+    from kavach.markets import is_index
+    from kavach.risk import Account
+    from tests.test_core import _trend_bars
+    assert is_index("NIFTY") and is_index("BANKNIFTY") and is_index("^GSPC")
+    assert not is_index("RELIANCE.NS") and not is_index("SPY")
+    monkeypatch.setattr(engine, "get_bars", lambda s: _trend_bars(drift=0.003))
+    monkeypatch.setattr(engine, "global_context", lambda m: {"market": "IN", "score": 0.0, "risk_multiplier": 1.0,
+                                                              "regime": "calm", "drivers": []})
+    monkeypatch.setattr(engine, "news_sentiment", lambda s, n: {"score": 0, "confidence": 0})
+    monkeypatch.setattr(engine, "get_news", lambda s: [])
+    monkeypatch.setitem(settings()["options"], "enabled", False)
+    acct = Account(equity=500_000, cash=500_000)
+    assert not any(p["kind"] == "stock" for p in engine.analyze("NIFTY", acct)["plans"])
+    assert any(p["kind"] == "stock" for p in engine.analyze("HDFCBANK.NS", acct)["plans"])
+
+
+def test_paper_buy_fills_only_at_or_below_limit():
+    from kavach.brokers import paper_try_fill
+    p = {"side": "buy", "entry": 100.0}
+    assert not paper_try_fill(p, 100.5) and p["filled"] is False      # price above limit: waits
+    assert not paper_try_fill(p, None)                                  # no fresh price: waits
+    assert paper_try_fill(p, 99.8) and p["fill_price"] == 99.8          # fills at the better price
+    assert paper_try_fill(p, 120)                                       # stays filled
+
+
+def test_paper_order_waits_then_fills_then_expires(monkeypatch):
+    import datetime as dt
+    from kavach import journal
+    from kavach.brokers import PaperBroker
+    from kavach.exits import manage
+    b = PaperBroker("IN")
+    prices = {"X.NS": 101.0}
+    monkeypatch.setattr(b, "last_price", lambda s: prices[s])
+    plan = {"kind": "stock", "symbol": "X.NS", "side": "buy", "entry": 100.0, "stop": 95.0, "target": 110.0}
+    b.place(plan, 10)
+    assert plan["filled"] is False
+    tid = journal.log_trade("paper", "X.NS", "buy", 10, "stock", plan, "submitted", "paper-1")
+    assert "waiting to fill" in manage(b)[0]
+    prices["X.NS"] = 99.5
+    assert "filled at 99.5" in manage(b)[0]
+    assert journal.open_trades()[0][4]["filled"] is True
+    # a second order that never fills expires the next day
+    plan2 = {**plan, "symbol": "X.NS", "filled": False,
+             "placed_date": (dt.date.today() - dt.timedelta(days=1)).isoformat()}
+    plan2.pop("fill_price", None)
+    journal.log_trade("paper", "X.NS", "buy", 10, "stock", plan2, "submitted", "paper-2")
+    prices["X.NS"] = 105.0
+    assert any("expired unfilled" in line for line in manage(b))
+
+
+def test_paper_spread_fills_at_worst_case_price():
+    from kavach.brokers import PaperBroker
+    plan = {"kind": "option_spread", "symbol": "NIFTY", "limit_price": 1.8, "worst_fill_net": 2.05}
+    PaperBroker("IN").place(plan, 1)
+    assert plan["filled"] and plan["fill_net"] == 2.05

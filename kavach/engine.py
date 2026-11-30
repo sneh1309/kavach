@@ -6,7 +6,7 @@ from .brokers import Broker, format_ticket
 from .config import settings
 from .data import get_bars, get_news, get_option_chain
 from .llm import news_sentiment
-from .markets import describe, global_context, market_of
+from .markets import describe, global_context, is_index, market_of
 from .notify import notify
 from .risk import Account, account_gates, size_options_trade, size_stock_trade
 from .strategy import apply_news, options_plan, stock_plan, technical_signal
@@ -54,7 +54,9 @@ def analyze(symbol: str, acct: Account, with_news: bool = True) -> dict:
     if gates:
         report["blocked"] = gates
 
-    if sig.direction == "long":  # no short-selling stock (unlimited risk); bearish -> options only
+    # Stock plans: long only (no short-selling stock - unlimited risk) and never for an index,
+    # which can't be bought like a share. Bearish signals and indices -> options only.
+    if sig.direction == "long" and not is_index(symbol):
         p = stock_plan(sig, cfg["risk"]["atr_stop_multiple"], cfg["risk"]["min_reward_risk"])
         p["market"] = market
         d = size_stock_trade(acct, risk_cfg, p["entry"], p["stop"], p["target"])
@@ -122,7 +124,13 @@ def print_report(r: dict) -> None:
             print("      " + format_ticket(p, p["qty"]).replace("\n", "\n      "))
     if "options_error" in r:
         print("   options data unavailable:", r["options_error"])
-    print(f"  => {'TRADEABLE' if r['tradeable'] else 'no trade'}")
+    if r["tradeable"] and any(p["ok"] for p in r["plans"]):
+        print("  => TRADEABLE")
+    elif r["tradeable"]:
+        why = "an index trades through options; option prices need your Angel One login"             if not r["plans"] else "no plan passed the risk engine"
+        print(f"  => signal is good, but no trade can be placed ({why})")
+    else:
+        print("  => no trade")
 
 
 def execute(broker: Broker, report: dict, plan_index: int, interactive: bool) -> str:

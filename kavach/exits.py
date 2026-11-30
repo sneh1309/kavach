@@ -76,6 +76,19 @@ def manage(broker) -> list[str]:
         except Exception:
             price = None
 
+        # Paper orders that have not filled yet: try to fill, or expire at day end (DAY order)
+        if plan.get("paper") and kind == "stock" and not plan.get("filled"):
+            from .brokers import paper_try_fill
+            if paper_try_fill(plan, price):
+                journal.update_detail(tid, {k: v for k, v in plan.items() if k != "qty"})
+                log.append(f"#{tid} {symbol}: paper BUY filled at {plan['fill_price']}")
+            elif plan.get("placed_date", today.isoformat()) < today.isoformat():
+                journal.mark_closed(tid, "expired unfilled (DAY order - price never reached the limit)")
+                log.append(f"#{tid} {symbol}: expired unfilled")
+            else:
+                log.append(f"#{tid} {symbol}: waiting to fill (price {price} > limit {plan['entry']})")
+            continue
+
         if kind == "stock":
             if plan.get("bracket") or price is None:
                 continue  # broker-side stop/target already protects it

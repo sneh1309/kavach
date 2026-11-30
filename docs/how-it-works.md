@@ -17,7 +17,8 @@ News and world markets **add or subtract** points from the chart score: neutral 
 | 9. Exit manager | Every 15 min: profit target, loss limit, expiry, stop | free |
 
 **Bearish signals** are traded with options only (bear put or bear call spreads). Kavach never
-short-sells stock, because the risk is unlimited.
+short-sells stock, because the risk is unlimited. **Indices** (NIFTY, BANKNIFTY, FINNIFTY) are traded
+with options spreads only, because an index can't be bought like a share.
 
 The news reader's model is updated weekly to the newest Claude model in your chosen family
 (`kavach update-model`).

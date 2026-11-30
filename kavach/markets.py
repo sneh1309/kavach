@@ -48,6 +48,12 @@ def market_is_open(market: str, now=None) -> bool:
     return t.weekday() < 5 and (oh, om_) <= (t.hour, t.minute) < (ch, cm)
 
 
+def is_index(symbol: str) -> bool:
+    """An index (NIFTY, ^GSPC...) can't be bought like a share - only its options/futures trade."""
+    s = symbol.upper()
+    return s in INDEX_ALIASES or s.startswith("^")
+
+
 def market_of(symbol: str | None) -> str:
     if not symbol:
         return settings().get("default_market", "US")

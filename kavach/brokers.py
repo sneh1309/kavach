@@ -231,7 +231,10 @@ def format_ticket(plan: dict, qty: int) -> str:
 
 class PaperBroker(Broker):
     """Local simulator for markets whose broker has no paper account (Angel One / India).
-    Fills at your limit price, tracks trades in the local journal. Touches no real account."""
+    Touches no real account. Fills like a real exchange would:
+      * stock BUY LIMIT fills only when a FRESH price is at or below the limit (at that price);
+        otherwise it waits, is re-checked by the exit manager, and expires at day end (DAY order)
+      * option spreads fill at the worst-case net price (pay the ask, receive the bid)"""
     name = "paper-sim"
 
     def __init__(self, market: str):
@@ -246,7 +249,19 @@ class PaperBroker(Broker):
                        trades_today=trades_today(), position_values={s: 1.0 for s in opens})
 
     def place(self, plan: dict, qty: int) -> str:
+        import datetime as dt
         plan["bracket"] = False
+        plan["paper"] = True
+        plan["placed_date"] = dt.date.today().isoformat()
+        if plan["kind"] == "stock":
+            try:
+                px = self.last_price(plan["symbol"])
+            except Exception:
+                px = None
+            paper_try_fill(plan, px)
+        else:
+            plan["filled"] = True
+            plan["fill_net"] = plan.get("worst_fill_net", plan.get("limit_price"))
         return f"paper-{int(time.time())}"
 
     def close_stock(self, symbol, qty, price) -> str:
@@ -254,6 +269,18 @@ class PaperBroker(Broker):
 
     def close_spread(self, legs, qty, close_value) -> str:
         return "paper-close"
+
+
+def paper_try_fill(plan: dict, price: float | None) -> bool:
+    """Pure fill rule (tested). A BUY LIMIT fills only if the price is at or below the limit."""
+    if plan.get("filled"):
+        return True
+    if price is not None and plan["side"] == "buy" and price <= plan["entry"]:
+        plan["filled"] = True
+        plan["fill_price"] = round(price, 2)
+        return True
+    plan["filled"] = False
+    return False
 
 
 def money(plan: dict) -> str:

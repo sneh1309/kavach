@@ -110,6 +110,11 @@ def open_trades() -> list[tuple[int, str, str, float, dict]]:
     return [(i, s, k, q, json.loads(d)) for i, s, k, q, d in rows]
 
 
+def update_detail(trade_id: int, plan: dict) -> None:
+    with _conn() as c:
+        c.execute("UPDATE trades SET detail=? WHERE id=?", (json.dumps(plan, default=str), trade_id))
+
+
 def mark_closed(trade_id: int, reason: str) -> None:
     with _conn() as c:
         c.execute("UPDATE trades SET status=?, broker_ref=broker_ref||? WHERE id=?",

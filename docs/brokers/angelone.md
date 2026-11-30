@@ -37,13 +37,17 @@ from and **exchange registration for algos above an orders-per-second threshold*
 ## 3. Paper first
 
 Angel One has no paper-trading account, so in `mode: paper` Kavach uses its **built-in simulator**
-with real NSE prices. It only needs your Angel One login to read option prices. Set the practice
+with real NSE prices. It fills like a real exchange would. A stock **buy limit fills only when a fresh
+price is at or below your limit**; otherwise it waits (re-checked every 15 minutes) and **expires at
+day end** like a DAY order. Option spreads fill at the worst-case price (pay the ask, receive the bid),
+so paper results are never flattered. It only needs your Angel One login to read option prices. Set the practice
 balance during setup (`PAPER_EQUITY_IN`, default ₹5,00,000).
 
 ## 4. How orders are placed
 
 | Trade | What Kavach sends |
 |---|---|
+| Index (NIFTY, BANKNIFTY, FINNIFTY) | **Options spreads only.** An index can't be bought like a share |
 | Stock buy | `LIMIT`, `DELIVERY`, NSE. Stop and target are watched by the exit manager every 15 min |
 | Options spread | Two `LIMIT` orders, `CARRYFORWARD`, NFO. **The buy leg goes first**, so you are never left with an uncovered short |
 | Closing a spread | **The short leg is bought back first**, then the long leg is sold |
