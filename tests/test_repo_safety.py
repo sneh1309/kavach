@@ -44,3 +44,13 @@ def test_private_files_are_ignored():
     gi = (ROOT / ".gitignore").read_text()
     for must in (".env", "data/*", ".venv/"):
         assert must in gi
+
+
+def test_every_module_imports():
+    """Catches syntax errors in modules no other test touches (e.g. the CLI)."""
+    import importlib
+    for f in (ROOT / "kavach").glob("*.py"):
+        if f.stem not in ("angelone",):          # needs the optional Angel One SDK at import
+            importlib.import_module(f"kavach.{f.stem}")
+    import kavach.__main__ as cli
+    assert "edge" in cli.__doc__

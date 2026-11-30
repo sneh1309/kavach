@@ -6,6 +6,7 @@ Key facts:
 - CLI: `kavach` (menu) or `kavach <command>`; setup with `kavach setup`; secrets in Windows Credential Manager.
 - Modes: paper (default), manual (tickets), live (requires `mode: live` plus secret CONFIRM_LIVE=yes).
 - Defaults: 1% account risk per trade, 3% daily loss kill switch, 2:1 minimum reward:risk, 2% max risk per options trade, defined-risk spreads only.
+- Edge gate: a symbol+direction trades only if its own 4-6 year walk-forward backtest shows positive expectancy over >=15 trades (re-checked weekly; `kavach edge`). News/world-market scores are additive (neutral = no change).
 - Exits: options close at 50% of max profit, 60% of max loss, 7 DTE (3 for India) or an underlying stop; stocks close at stop/target.
 - Global model: lag-1 correlation of drivers (e.g. S&P 500 -> NIFTY next day) with a significance filter; VIX/India VIX regime scales size to 1.0/0.6/0.3/0.
 

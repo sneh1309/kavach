@@ -12,6 +12,8 @@ Open `config.yaml` in Notepad. Every line has a comment. The most important sett
 | `options.style` | `auto` | `credit_only` for a higher win rate |
 | `options_by_market.IN` | DTE 10–45 | Indian expiry window, rupee price filters |
 | `strategy.require_confluence` | `true` | Chart, news and world markets must not disagree |
+| `strategy.require_backtest_edge` | `true` | Only trade symbols whose own history shows a positive edge |
+| `strategy.backtest_min_trades` / `backtest_min_expectancy_r` | 15 / 0.0 | How much proof the edge gate needs |
 | `strategy.use_global_markets` | `true` | Cross-market correlation engine |
 | `exits.auto_close` | `true` | Close automatically, or send tickets |
 | `safety.*` | see [Safety](account-safety.md) | Throttles, order cap, circuit breaker |

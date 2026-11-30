@@ -16,7 +16,8 @@ Type `kavach` alone for the numbered menu. Every command also works directly:
 | `kavach reject ID` | Discard a queued trade | no |
 | `kavach manage [--open-only]` | Check open trades; close at profit / loss / expiry / stop | exits only |
 | `kavach journal` | Last 20 trades | no |
-| `kavach backtest SYMBOL` | Win rate, expectancy, drawdown on ~5 years | no |
+| `kavach backtest SYMBOL [long\|short]` | Win rate, expectancy, drawdown on 4–6 years | no |
+| `kavach edge [SYMBOL] [--refresh]` | The edge gate: which symbols/directions are allowed and why | no |
 | `kavach serve` | Start the TradingView webhook receiver | queued |
 | `kavach update-model` | Switch the news reader to the newest Claude model | no |
 | `kavach usage` | Claude calls and tokens per day | no |

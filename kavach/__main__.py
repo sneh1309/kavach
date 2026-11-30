@@ -10,7 +10,8 @@
   kavach manage              check open trades and close at profit/stop/expiry (scheduled)
   kavach pending | approve ID | reject ID
   kavach journal             trade history
-  kavach backtest SYMBOL     how the signal did on past years
+  kavach backtest SYMBOL [long|short]  how the signal did on past years
+  kavach edge [SYMBOL] [--refresh]     which symbols have a proven edge (the edge gate)
   kavach serve               TradingView webhook receiver
   kavach update-model        move the news-reader to the newest Claude model
   kavach usage               Claude tokens used per day
@@ -111,6 +112,28 @@ def cmd_manage(only_open: bool = False):
             print(f"[{b.name}] {line}")
 
 
+def cmd_edge(symbols: list[str], refresh: bool):
+    from .backtest import edge_check
+    cfg = settings()
+    if refresh:
+        for s in symbols:
+            for side in ("long", "short"):
+                journal.cache_put(f"edge:{s}:{side}", None)
+    print("Checking each symbol's own history (first run can take a minute; cached for a week)\n")
+    print(f"{'SYMBOL':<14}{'SIDE':<7}{'TRADES':>7}{'WIN':>7}{'PER TRADE':>11}{'RETURN':>9}  VERDICT")
+    for s in symbols:
+        for side in ("long", "short"):
+            e = edge_check(s, side, cfg)
+            if "trades" not in e:
+                print(f"{s:<14}{side:<7}  {e['reason']}")
+                continue
+            verdict = "TRADE ALLOWED" if e["ok"] else ("blocked - too few trades" if "not enough" in e["reason"]
+                                                        else "blocked - no edge")
+            print(f"{s:<14}{side:<7}{e['trades']:>7}{e['win_rate']:>7.0%}{e['expectancy_r']:>+10.2f}R"
+                  f"{e['return_pct']:>+8.1f}%  {verdict}")
+    print("\nPER TRADE = average result per trade in units of risk (+0.20R = you gain 20% of what you risk).")
+
+
 def cmd_setup():
     print(BANNER)
     print("Welcome! I'll ask for your keys one at a time. What you type is hidden and saved\n"
@@ -155,6 +178,7 @@ def cmd_menu():
         ("What are world markets doing today?", lambda: [print(describe(global_context(m)))
                                                           for m in _markets_in_use()]),
         ("Find trades for today", lambda: cmd_scan(False)),
+        ("Which stocks have a proven edge?", lambda: cmd_edge(settings()["watchlist"], False)),
         ("Analyse one stock", lambda: main(["analyze",
                                             input("Symbol (e.g. RELIANCE.NS, NIFTY, AAPL): ").strip()])),
         ("Trades waiting for my approval", lambda: main(["pending"])),
@@ -241,9 +265,14 @@ def main(argv: list[str]) -> None:
     elif cmd == "backtest":
         from .backtest import run
         from .data import get_bars
-        print(json.dumps(run(get_bars(args[0].upper(), days=1500), cfg["strategy"]["min_score_to_trade"],
-                             cfg["risk"]["atr_stop_multiple"], cfg["risk"]["min_reward_risk"],
-                             cfg["risk"]["risk_per_trade_pct"]), indent=2))
+        side = args[1].lower() if len(args) > 1 and args[1].lower() in ("long", "short") else "long"
+        print(json.dumps(run(get_bars(args[0].upper(), days=cfg["strategy"].get("backtest_days", 1500)),
+                             cfg["strategy"]["min_score_to_trade"], cfg["risk"]["atr_stop_multiple"],
+                             cfg["risk"]["min_reward_risk"], cfg["risk"]["risk_per_trade_pct"], side=side),
+                         indent=2))
+    elif cmd == "edge":
+        syms = [a.upper() for a in args if not a.startswith("--")] or cfg["watchlist"]
+        cmd_edge(syms, "--refresh" in args)
     elif cmd == "serve":
         import uvicorn
         wh = cfg["webhook"]

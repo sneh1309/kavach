@@ -42,6 +42,15 @@ def analyze(symbol: str, acct: Account, with_news: bool = True) -> dict:
         gates.append(macro["regime"])
     if st.get("require_confluence", True):
         gates += confluence_problems(sig.direction, sentiment, macro)
+    # Edge gate: only trade a symbol+direction whose own history shows positive expectancy.
+    # Run only when the trade would otherwise go ahead (keeps scans fast; cached weekly).
+    if (st.get("require_backtest_edge", True) and not gates and sig.direction in ("long", "short")
+            and sig.score >= st["min_score_to_trade"]):
+        from .backtest import edge_check
+        edge = edge_check(symbol, sig.direction, cfg)
+        report["edge"] = edge["reason"]
+        if not edge["ok"]:
+            gates.append(edge["reason"])
     if gates:
         report["blocked"] = gates
 
@@ -77,8 +86,8 @@ def apply_macro(sig, macro: dict, weight: float):
     """Global markets agreeing with the trade raise the score; disagreeing lower it."""
     sign = 1 if sig.direction == "long" else -1 if sig.direction == "short" else 0
     s = macro["score"] * sign
-    sig.score = round(max(0, min(100, sig.score * (1 - weight) + 100 * weight * max(0, s)
-                                 - 100 * weight * max(0, -s))), 1)
+    # additive: agreeing markets add up to 100*weight points, disagreeing subtract, neutral = no change
+    sig.score = round(max(0, min(100, sig.score + 100 * weight * s)), 1)
     sig.notes.append(f"global markets {macro['score']:+.2f}: {macro['regime']}")
     return sig
 
@@ -102,6 +111,8 @@ def print_report(r: dict) -> None:
         print("   -", n)
     if r.get("global"):
         print("   " + r["global"].replace("\n", "\n   "))
+    if r.get("edge") and r["edge"] not in r.get("blocked", []):
+        print("   EDGE:", r["edge"])
     for b in r.get("blocked", []):
         print("   BLOCKED:", b)
     for i, p in enumerate(r["plans"]):

@@ -34,12 +34,13 @@ Double-click **Kavach** on the desktop. You will see:
   1. Check my account
   2. What are world markets doing today?
   3. Find trades for today
-  4. Analyse one stock
-  5. Trades waiting for my approval
-  6. Approve a trade
-  7. Check open trades / close if needed
-  8. My trade history
-  9. Setup / change keys
+  4. Which stocks have a proven edge?
+  5. Analyse one stock
+  6. Trades waiting for my approval
+  7. Approve a trade
+  8. Check open trades / close if needed
+  9. My trade history
+ 10. Setup / change keys
   0. Exit
 ```
 

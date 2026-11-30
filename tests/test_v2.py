@@ -165,3 +165,52 @@ def test_login_freeze_until_unlock():
         safety.login_allowed("angelone")
     safety.unlock("angelone")
     safety.login_allowed("angelone")
+
+
+# ---------------- edge gate
+def test_judge_edge():
+    from kavach.backtest import judge
+    base = {"side": "long", "win_rate": 0.5, "return_pct": 10.0}
+    assert judge({**base, "trades": 30, "expectancy_r": 0.25}, 15, 0.0)[0]
+    assert not judge({**base, "trades": 30, "expectancy_r": -0.1}, 15, 0.0)[0]
+    ok, why = judge({**base, "trades": 5, "expectancy_r": 0.9}, 15, 0.0)
+    assert not ok and "not enough history" in why
+
+
+def test_backtest_short_side_profits_in_downtrend():
+    from kavach.backtest import run
+    from tests.test_core import _trend_bars
+    down = _trend_bars(n=600, drift=-0.002)
+    short = run(down, 60, 1.5, 2.0, side="short")
+    assert short["side"] == "short" and short["trades"] >= 1 and short["return_pct"] > 0
+    assert run(down, 60, 1.5, 2.0, side="long")["return_pct"] < short["return_pct"]   # shorts beat longs in a downtrend
+
+
+def test_engine_blocks_symbol_without_edge(monkeypatch):
+    from kavach import backtest, engine
+    from kavach.config import settings
+    from tests.test_core import _trend_bars
+    monkeypatch.setattr(engine, "get_bars", lambda s: _trend_bars(drift=0.003))
+    monkeypatch.setattr(engine, "global_context", lambda m: {"market": "IN", "score": 0.0, "risk_multiplier": 1.0,
+                                                              "regime": "calm", "drivers": []})
+    monkeypatch.setattr(engine, "news_sentiment", lambda s, n: {"score": 0, "confidence": 0})
+    monkeypatch.setattr(engine, "get_news", lambda s: [])
+    monkeypatch.setitem(settings()["options"], "enabled", False)
+    monkeypatch.setitem(settings()["strategy"], "min_score_to_trade", 20)   # fake chart scores 25
+    from kavach.risk import Account
+    acct = Account(equity=100_000, cash=100_000)
+    monkeypatch.setattr(backtest, "edge_check", lambda s, side, c: {"ok": False, "reason": "no proven edge (x)"})
+    r = engine.analyze("TEST.NS", acct)
+    assert not r["tradeable"] and "no proven edge (x)" in r["blocked"]
+    monkeypatch.setattr(backtest, "edge_check", lambda s, side, c: {"ok": True, "reason": "proven edge (x)"})
+    r = engine.analyze("TEST.NS", acct)
+    assert r["tradeable"] and r["edge"] == "proven edge (x)"
+
+
+def test_neutral_news_and_markets_do_not_change_score():
+    from kavach.strategy import apply_news
+    s = apply_macro(Signal("X", "long", 70, 100, 2, 0.2), {"score": 0.0, "regime": "calm"}, 0.25)
+    assert s.score == 70
+    assert apply_news(s, {"score": 0.0, "confidence": 0.0, "source": "none"}, 0.2).score == 70
+    assert apply_macro(Signal("X", "long", 70, 100, 2, 0.2), {"score": 0.4, "regime": "c"}, 0.25).score == 80
+    assert apply_macro(Signal("X", "short", 70, 100, 2, 0.2), {"score": 0.4, "regime": "c"}, 0.25).score == 60

@@ -20,8 +20,9 @@ lost its limit, or is close to expiry.
 1. Double-click **Kavach** on the desktop.
 2. Press **2** and Enter to see how world markets look today.
 3. Press **3** and Enter to see today's trade ideas.
+    - Press **4** to see which stocks Kavach is *allowed* to trade, because they have a proven record.
     - "no trade" is **good**. Kavach only trades when the odds are in your favour.
-4. If your phone shows **"APPROVAL NEEDED #5"**, press **6**, type **5** and Enter.
+4. If your phone shows **"APPROVAL NEEDED #5"**, press **7**, type **5** and Enter.
    Kavach re-checks the latest price and asks once more. Type **yes** to place it.
 5. Press **0** to exit.
 
@@ -46,7 +47,7 @@ For options, the ticket also shows **Max loss**, the most you can lose in the wo
 | You see | What to do |
 |---|---|
 | **KAVACH HALTED** | Kavach stopped itself to protect the account. Call the family "admin" before choosing **resume**. |
-| **login frozen** | The PIN or TOTP code didn't work. Kavach will **not** keep trying, so the account won't lock. Fix the PIN in **9. Setup**, then run `kavach unlock angelone`. |
+| **login frozen** | The PIN or TOTP code didn't work. Kavach will **not** keep trying, so the account won't lock. Fix the PIN in **10. Setup**, then run `kavach unlock angelone`. |
 | **KILL SWITCH: daily loss limit** | Today's losses reached the limit. No new trades until tomorrow. This is normal and protective. |
 | **ACTION NEEDED: spread half-filled** | Open the Angel One app and follow the message. Your risk is limited to the premium paid. |
 

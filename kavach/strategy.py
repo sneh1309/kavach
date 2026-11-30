@@ -73,8 +73,8 @@ def technical_signal(bars: Bars) -> Signal:
 def apply_news(sig: Signal, sentiment: dict, weight: float) -> Signal:
     s = sentiment.get("score", 0) * sentiment.get("confidence", 0)
     sign = 1 if sig.direction == "long" else -1 if sig.direction == "short" else 0
-    sig.score = round(max(0, min(100, sig.score * (1 - weight) + 100 * weight * max(0, s * sign)
-                                - 100 * weight * max(0, -s * sign))), 1)
+    # additive: agreeing news adds up to 100*weight points, disagreeing subtracts, neutral = no change
+    sig.score = round(max(0, min(100, sig.score + 100 * weight * s * sign)), 1)
     sig.notes.append(f"news {sentiment.get('score', 0):+.2f} ({sentiment.get('source')}): "
                      f"{sentiment.get('summary', '')}")
     for ev in sentiment.get("risk_events", []):

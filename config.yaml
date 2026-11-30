@@ -82,6 +82,12 @@ strategy:
   use_global_markets: true       # US -> India, crude, dollar, VIX... (free, no tokens)
   global_weight: 0.25
   require_confluence: true       # chart, news and global markets must not disagree
+  # EDGE GATE: only trade a symbol (and direction) whose own multi-year history shows the
+  # signal made money. Re-checked weekly. See `kavach edge`.
+  require_backtest_edge: true
+  backtest_days: 1500            # days of history tested (about 4-6 years)
+  backtest_min_trades: 15        # fewer past trades = not enough proof -> blocked
+  backtest_min_expectancy_r: 0.0 # average result per trade, in units of risk, must be above this
 
 exits:
   auto_close: true               # exit manager closes positions itself (false = sends tickets)
