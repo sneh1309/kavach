@@ -134,3 +134,11 @@ def test_options_plan_picks_defined_risk_spread():
 def test_backtest_runs_without_lookahead():
     res = backtest(_trend_bars(n=600, drift=0.002), 60, 1.5, 2.0)
     assert res["trades"] >= 1 and 0 <= res["win_rate"] <= 1
+
+
+def test_rounded_prices_at_exact_min_rr_are_accepted():
+    # entry/stop/target rounded to 2 decimals can make rr 1.9999 - must not be rejected
+    from kavach.strategy import Signal, stock_plan
+    p = stock_plan(Signal("INFY.NS", "long", 70, 1184.4, 36.61, 0.34), 1.5, 2.0)
+    d = size_stock_trade(Account(equity=500_000, cash=500_000), RISK, p["entry"], p["stop"], p["target"])
+    assert d.ok and d.qty > 0

@@ -57,7 +57,8 @@ def _alpaca_headers() -> dict:
 
 def get_bars(symbol: str, days: int = 300) -> Bars:
     from .markets import market_of
-    if settings().get("data_provider") == "yfinance" or market_of(symbol) != "US":
+    no_alpaca_keys = not (get_secret("ALPACA_API_KEY") and get_secret("ALPACA_SECRET_KEY"))
+    if settings().get("data_provider") == "yfinance" or market_of(symbol) != "US" or no_alpaca_keys:
         return _bars_yfinance(symbol, days)
     start = (dt.date.today() - dt.timedelta(days=int(days * 1.5))).isoformat()
     params = {"timeframe": "1Day", "start": start, "limit": 10000, "adjustment": "all", "feed": "iex"}
@@ -85,7 +86,8 @@ def _bars_yfinance(symbol: str, days: int) -> Bars:
 def get_news(symbol: str, limit: int = 8) -> list[dict]:
     """Recent headlines (last 3 days). Returns [{id, headline, summary, created_at, source}]."""
     from .markets import market_of
-    if market_of(symbol) != "US" or settings().get("data_provider") == "yfinance":
+    if market_of(symbol) != "US" or settings().get("data_provider") == "yfinance" \
+            or not get_secret("ALPACA_API_KEY"):
         return _news_yfinance(symbol, limit)
     try:
         start = (dt.datetime.utcnow() - dt.timedelta(days=3)).strftime("%Y-%m-%dT%H:%M:%SZ")

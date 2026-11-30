@@ -62,7 +62,7 @@ def size_stock_trade(acct: Account, risk: dict, entry: float, stop: float, targe
         return d.reject("stop equals entry")
     reward = abs(target - entry)
     rr = reward / per_share_risk
-    if rr < risk["min_reward_risk"]:
+    if rr < risk["min_reward_risk"] - 0.01:   # tolerance: prices are rounded to the tick
         return d.reject(f"reward/risk {rr:.2f} < minimum {risk['min_reward_risk']}")
 
     risk_budget = acct.equity * risk["risk_per_trade_pct"] / 100
