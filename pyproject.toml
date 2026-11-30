@@ -36,3 +36,6 @@ kavach = "kavach.__main__:entry"
 
 [tool.setuptools]
 packages = ["kavach"]
+
+[tool.setuptools.package-data]
+kavach = ["static/*.html"]

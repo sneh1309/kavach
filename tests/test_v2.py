@@ -275,3 +275,25 @@ def test_paper_spread_fills_at_worst_case_price():
     plan = {"kind": "option_spread", "symbol": "NIFTY", "limit_price": 1.8, "worst_fill_net": 2.05}
     PaperBroker("IN").place(plan, 1)
     assert plan["filled"] and plan["fill_net"] == 2.05
+
+
+def test_manage_only_touches_its_own_market(monkeypatch):
+    from kavach.brokers import PaperBroker
+    from kavach.exits import manage
+    b = PaperBroker("US")
+    monkeypatch.setattr(b, "last_price", lambda s: 50.0)
+    base = {"kind": "stock", "side": "buy", "entry": 100.0, "stop": 95.0, "target": 110.0, "filled": True}
+    journal.log_trade("paper", "RELIANCE.NS", "buy", 1, "stock", {**base, "symbol": "RELIANCE.NS"}, "submitted")
+    journal.log_trade("paper", "AAPL", "buy", 1, "stock", {**base, "symbol": "AAPL"}, "submitted")
+    out = manage(b, "US")
+    assert any("AAPL" in l for l in out) and not any("RELIANCE" in l for l in out)
+    assert [t[1] for t in journal.open_trades()] == ["RELIANCE.NS"]   # India trade untouched
+
+
+def test_dashboard_refuses_without_confirmation_and_serves_page():
+    from fastapi.testclient import TestClient
+    from kavach.dashboard import app
+    c = TestClient(app)
+    assert c.get("/").status_code == 200 and "KAVACH LIVE" in c.get("/").text
+    r = c.post("/api/trade", json={"symbol": "AAPL", "confirm": "no"})
+    assert r.status_code == 400 and "Nothing was placed" in r.json()["detail"]

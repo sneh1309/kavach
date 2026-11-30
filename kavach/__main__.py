@@ -13,6 +13,7 @@
   kavach backtest SYMBOL [long|short]  how the signal did on past years
   kavach edge [SYMBOL] [--refresh]     which symbols have a proven edge (the edge gate)
   kavach serve               TradingView webhook receiver
+  kavach dashboard           live chart + paper trading in your browser (http://127.0.0.1:8788)
   kavach update-model        move the news-reader to the newest Claude model
   kavach usage               Claude tokens used per day
   kavach resume              restart trading after a safety halt
@@ -99,16 +100,12 @@ def cmd_scan(auto: bool, market: str | None = None):
 def cmd_manage(only_open: bool = False):
     from .exits import manage
     from .markets import market_is_open
-    seen = set()
     for m in _markets_in_use() or ["US"]:
         if only_open and not market_is_open(m):
             continue
         sample = next((s for s in settings()["watchlist"] if market_of(s) == m), None)
         b = _broker(sample)
-        if b.name in seen:
-            continue
-        seen.add(b.name)
-        for line in manage(b):
+        for line in manage(b, m):        # each market is managed once, by its own broker
             print(f"[{b.name}] {line}")
 
 
@@ -273,6 +270,10 @@ def main(argv: list[str]) -> None:
     elif cmd == "edge":
         syms = [a.upper() for a in args if not a.startswith("--")] or cfg["watchlist"]
         cmd_edge(syms, "--refresh" in args)
+    elif cmd == "dashboard":
+        import uvicorn
+        print("Kavach Live: open http://127.0.0.1:8788 in your browser (Ctrl+C to stop)")
+        uvicorn.run("kavach.dashboard:app", host="127.0.0.1", port=8788, log_level="warning")
     elif cmd == "serve":
         import uvicorn
         wh = cfg["webhook"]

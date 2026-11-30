@@ -18,6 +18,7 @@ Type `kavach` alone for the numbered menu. Every command also works directly:
 | `kavach journal` | Last 20 trades | no |
 | `kavach backtest SYMBOL [long\|short]` | Win rate, expectancy, drawdown on 4–6 years | no |
 | `kavach edge [SYMBOL] [--refresh]` | The edge gate: which symbols/directions are allowed and why | no |
+| `kavach dashboard` | Live chart, Kavach's decision and paper trading in your browser at http://127.0.0.1:8788 (paper simulator only) | paper only |
 | `kavach serve` | Start the TradingView webhook receiver | queued |
 | `kavach update-model` | Switch the news reader to the newest Claude model | no |
 | `kavach usage` | Claude calls and tokens per day | no |

@@ -248,6 +248,10 @@ class PaperBroker(Broker):
         return Account(equity=self.equity, cash=self.equity, open_positions=len(opens),
                        trades_today=trades_today(), position_values={s: 1.0 for s in opens})
 
+    def last_price(self, symbol: str) -> float:
+        from .data import live_price
+        return live_price(symbol)
+
     def place(self, plan: dict, qty: int) -> str:
         import datetime as dt
         plan["bracket"] = False
@@ -298,7 +302,10 @@ def get_broker(symbol: str | None = None) -> Broker:
         return ManualBroker()
     market = market_of(symbol)
     name = cfg.get("broker_by_market", {}).get(market, cfg["broker"]) if symbol else cfg["broker"]
-    if name == "angelone" and cfg["mode"] == "paper":
+    no_alpaca_keys = not (get_secret("ALPACA_API_KEY") and get_secret("ALPACA_SECRET_KEY"))
+    if cfg["mode"] == "paper" and (name == "angelone" or (name == "alpaca" and no_alpaca_keys)):
+        # No paper account available (Angel One has none; Alpaca keys not set up yet):
+        # use Kavach's own simulator with live prices. Never touches a real account.
         name = f"paper-{market}"
         _cache.setdefault(name, PaperBroker(market))
     if name not in _cache:  # one session per broker per run (never log in repeatedly)

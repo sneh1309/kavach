@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kavach Live</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap">
+<script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
+<style>
+/* Trading-desk layout: watchlist | chart | decision panel, positions + activity below. */
+:root{
+  --bg:#f5f4f1; --panel:#ffffff; --ink:#1b1d22; --muted:#626774; --line:#e2e0da; --code:#efede8;
+  --accent:#d9480f; --accent-soft:#fde8dc; --good:#16794a; --good-soft:#dcf2e6; --bad:#b42318; --bad-soft:#fde4e1;
+  --warn:#946200; --warn-soft:#fdf1d6; --grid:#ecebe6;
+  --display:"Space Grotesk",system-ui,sans-serif; --body:"Inter",system-ui,sans-serif; --mono:"JetBrains Mono",ui-monospace,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root{
+  --bg:#111216; --panel:#191b21; --ink:#ecebe7; --muted:#9a9ea9; --line:#2b2e36; --code:#22252c;
+  --accent:#ff7a3d; --accent-soft:#3a2115; --good:#4cc38a; --good-soft:#15301f; --bad:#ff7b72; --bad-soft:#3b1a18;
+  --warn:#e3b341; --warn-soft:#352a10; --grid:#23262d; color-scheme:dark}}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 var(--body)}
+header{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;padding:10px 16px;background:var(--panel);border-bottom:1px solid var(--line)}
+.brand{font:700 19px var(--display);display:flex;gap:8px;align-items:center}
+.brand svg{width:22px;height:22px}
+.pill{padding:3px 10px;border-radius:999px;font:600 12px var(--body);white-space:nowrap}
+.paper{background:var(--good-soft);color:var(--good)} .open{background:var(--good-soft);color:var(--good)} .closed{background:var(--code);color:var(--muted)}
+.halt{background:var(--bad-soft);color:var(--bad)}
+.sp{flex:1}
+#clock{font:13px var(--mono);color:var(--muted)}
+.desk{display:grid;grid-template-columns:200px minmax(0,1fr) 340px;gap:12px;padding:12px 16px}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:12px;min-width:0}
+.box h3{margin:0;padding:10px 12px;font:600 12px var(--body);text-transform:uppercase;letter-spacing:.07em;color:var(--muted);border-bottom:1px solid var(--line)}
+#wl button{all:unset;cursor:pointer;display:flex;justify-content:space-between;width:100%;box-sizing:border-box;padding:8px 12px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+#wl button:hover{background:var(--code)} #wl button[aria-current="true"]{background:var(--accent-soft)}
+#wl b{font-weight:600} #wl span{font:12px var(--mono)}
+#wl button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.chead{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline;padding:10px 12px;border-bottom:1px solid var(--line)}
+.chead .sym{font:700 20px var(--display)} .chead .px{font:600 20px var(--mono)}
+.tf{display:flex;gap:4px;margin-left:auto}
+.tf button{all:unset;cursor:pointer;padding:3px 9px;border-radius:6px;font:600 12px var(--mono);color:var(--muted)}
+.tf button[aria-pressed="true"]{background:var(--accent);color:#fff}
+#chart{height:460px}
+.legend{display:flex;gap:14px;padding:6px 12px;font:12px var(--mono);color:var(--muted);flex-wrap:wrap}
+.legend i{display:inline-block;width:14px;height:3px;border-radius:2px;vertical-align:middle;margin-right:5px}
+.pane{padding:12px;display:flex;flex-direction:column;gap:10px}
+.score{display:flex;align-items:baseline;gap:10px}
+.score b{font:700 34px var(--display)} .dir{font:600 13px var(--body);padding:2px 8px;border-radius:6px}
+.long{background:var(--good-soft);color:var(--good)} .short{background:var(--bad-soft);color:var(--bad)} .none{background:var(--code);color:var(--muted)}
+.notes{margin:0;padding-left:16px;font-size:13px;color:var(--muted)}
+.gate{font-size:13px;padding:7px 10px;border-radius:8px;background:var(--bad-soft);color:var(--bad)}
+.gate.ok{background:var(--good-soft);color:var(--good)}
+.ticket{font:13px/1.6 var(--mono);background:var(--code);padding:10px;border-radius:8px;white-space:pre-wrap}
+label{font-size:13px;color:var(--muted);display:flex;gap:8px;align-items:flex-start}
+input[type=text]{font:14px var(--mono);padding:7px 9px;border:1px solid var(--line);border-radius:7px;background:var(--panel);color:var(--ink);width:110px}
+.btn{all:unset;cursor:pointer;padding:9px 14px;border-radius:8px;font:600 14px var(--body);background:var(--accent);color:#fff;text-align:center}
+.btn[disabled]{opacity:.4;cursor:not-allowed} .btn.sm{padding:4px 10px;font-size:12px} .btn.ghost{background:transparent;color:var(--accent);border:1px solid var(--accent)}
+.btn:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.msg{font-size:13px;min-height:1em}
+.msg.err{color:var(--bad)} .msg.ok{color:var(--good)}
+.lower{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:12px;padding:0 16px 16px}
+.tbl{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:13px}
+th{font:600 11px var(--body);text-transform:uppercase;letter-spacing:.06em;color:var(--muted);text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:7px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+td.n{text-align:right;font-family:var(--mono)}
+.up{color:var(--good)} .down{color:var(--bad)}
+.tag{padding:2px 7px;border-radius:6px;font:600 11px var(--body)}
+#log{font:12px/1.6 var(--mono);padding:10px 12px;max-height:230px;overflow:auto;white-space:pre-wrap}
+@media (max-width:1100px){.desk{grid-template-columns:1fr}.lower{grid-template-columns:1fr}#wl{display:flex;overflow-x:auto}#wl button{width:auto;gap:8px;border-bottom:0;border-right:1px solid var(--line)}}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 4 5v6c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11V5l-8-3Z" fill="var(--accent)"/></svg>KAVACH LIVE</div>
+  <span class="pill paper">● PAPER · simulator · no real money</span>
+  <span class="pill" id="mkt-us">US …</span><span class="pill" id="mkt-in">India …</span>
+  <span class="pill halt" id="halt" hidden>HALTED</span>
+  <span class="sp"></span><span id="clock"></span>
+</header>
+
+<div class="desk">
+  <div class="box"><h3>US watchlist</h3><div id="wl"></div></div>
+
+  <div class="box">
+    <div class="chead"><span class="sym" id="sym">-</span><span class="px" id="px">-</span><span id="chg" style="font:13px var(--mono)"></span>
+      <div class="tf" id="tf"><button data-i="1m">1m</button><button data-i="5m" aria-pressed="true">5m</button><button data-i="15m">15m</button><button data-i="1d">1D</button></div></div>
+    <div id="chart"></div>
+    <div class="legend"><span><i style="background:#f59f00"></i>EMA 20</span><span><i style="background:#4263eb"></i>EMA 50</span>
+      <span><i style="background:var(--good)"></i>target</span><span><i style="background:var(--ink)"></i>entry</span><span><i style="background:var(--bad)"></i>stop</span></div>
+  </div>
+
+  <div class="box"><h3>Kavach's decision</h3><div class="pane" id="ana">Loading analysis…</div></div>
+</div>
+
+<div class="lower">
+  <div class="box"><h3>Paper trades (live P&amp;L)</h3><div class="tbl"><table>
+    <thead><tr><th>#</th><th>Symbol</th><th class="n">Qty</th><th class="n">Entry</th><th class="n">Stop</th><th class="n">Target</th><th class="n">Last / Exit</th><th class="n">P&amp;L</th><th>Status</th><th></th></tr></thead>
+    <tbody id="trades"><tr><td colspan="10" style="color:var(--muted)">No paper trades yet.</td></tr></tbody></table></div></div>
+  <div class="box"><h3>Exit manager · activity</h3><div id="log">Starting…</div></div>
+</div>
+
+<script>
+const $=s=>document.querySelector(s);
+const US=["SPY","QQQ","AAPL","MSFT","NVDA","AMZN","META","GOOGL"];
+let sym=localStorageGet("sym")||"NVDA", interval="5m", chart, candles, e20, e50, lines=[], prevClose={};
+function localStorageGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
+function localStorageSet(k,v){try{localStorage.setItem(k,v)}catch(e){}}
+const money=n=>(n<0?"-$":"$")+Math.abs(n).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+async function api(path,opt){const r=await fetch(path,opt);const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.detail||r.statusText);return j}
+function log(line){const el=$("#log");const t=new Date().toLocaleTimeString();el.textContent=(`${t}  ${line}\n`+el.textContent).slice(0,6000)}
+
+function css(v){return getComputedStyle(document.documentElement).getPropertyValue(v).trim()}
+function makeChart(){
+  chart=LightweightCharts.createChart($("#chart"),{autoSize:true,
+    layout:{background:{color:css("--panel")},textColor:css("--muted"),fontFamily:"Inter"},
+    grid:{vertLines:{color:css("--grid")},horzLines:{color:css("--grid")}},
+    timeScale:{timeVisible:true,secondsVisible:false,borderColor:css("--line")},rightPriceScale:{borderColor:css("--line")},
+    localization:{timeFormatter:t=>new Date(t*1000).toLocaleString("en-US",{timeZone:"America/New_York",month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"})}});
+  candles=chart.addCandlestickSeries({upColor:"#16794a",downColor:"#c92a2a",wickUpColor:"#16794a",wickDownColor:"#c92a2a",borderVisible:false});
+  e20=chart.addLineSeries({color:"#f59f00",lineWidth:2,priceLineVisible:false,lastValueVisible:false});
+  e50=chart.addLineSeries({color:"#4263eb",lineWidth:2,priceLineVisible:false,lastValueVisible:false});
+}
+async function loadBars(fit){
+  const d=await api(`/api/bars?symbol=${sym}&interval=${interval}`);
+  // chart times in New York local for the axis labels
+  candles.setData(d.bars); e20.setData(d.ema20); e50.setData(d.ema50);
+  if(fit) chart.timeScale().fitContent();
+  if(d.bars.length) prevClose[sym]=prevClose[sym]??d.bars[0].open;
+}
+let bounds=null;   // keep stop/target inside the visible price range
+function drawLines(trades){
+  lines.forEach(l=>candles.removePriceLine(l)); lines=[];
+  const t=trades.find(x=>x.symbol===sym&&x.status!=="closed");
+  const nb=t?[t.plan.stop,t.plan.target]:null;
+  if(JSON.stringify(nb)!==JSON.stringify(bounds)){bounds=nb;candles.applyOptions({autoscaleInfoProvider:orig=>{const r=orig();
+    if(r&&bounds){r.priceRange.minValue=Math.min(r.priceRange.minValue,bounds[0]*0.998);r.priceRange.maxValue=Math.max(r.priceRange.maxValue,bounds[1]*1.002)}return r}})}
+  if(!t) return;
+  const p=t.plan, add=(price,color,title,style)=>lines.push(candles.createPriceLine({price,color,lineWidth:2,lineStyle:style,axisLabelVisible:true,title}));
+  add(p.target,"#16794a","target",2); add(p.fill_price||p.entry,css("--ink"),p.filled?"filled":"buy limit",0); add(p.stop,"#c92a2a","stop",2);
+}
+function renderWL(q){
+  $("#wl").innerHTML=US.map(s=>`<button data-s="${s}" aria-current="${s===sym}"><b>${s}</b><span>${q&&q[s]?q[s].toFixed(2):"…"}</span></button>`).join("");
+  document.querySelectorAll("#wl button").forEach(b=>b.onclick=()=>select(b.dataset.s));
+}
+async function quotes(){
+  try{const q=await api(`/api/quotes?symbols=${US.join(",")}`);renderWL(q);
+    if(q[sym]){$("#px").textContent="$"+q[sym].toFixed(2);
+      const pc=prevClose[sym]; if(pc){const c=(q[sym]-pc)/pc*100;$("#chg").innerHTML=`<span class="${c>=0?"up":"down"}">${c>=0?"+":""}${c.toFixed(2)}% (chart window)</span>`}}
+  }catch(e){}
+}
+async function analyze(){
+  $("#ana").innerHTML="Analysing "+sym+"… (chart, world markets, news, edge backtest)";
+  try{
+    const r=await api(`/api/analyze?symbol=${sym}`);
+    const plan=r.plans.find(p=>p.kind==="stock");
+    const blocked=r.blocked||[];
+    $("#ana").innerHTML=`
+      <div class="score"><b>${r.score}</b><span>/100</span><span class="dir ${r.direction}">${r.direction.toUpperCase()}</span></div>
+      <ul class="notes">${r.notes.map(n=>`<li>${esc(n)}</li>`).join("")}</ul>
+      ${r.edge&&!blocked.includes(r.edge)?`<div class="gate ok">EDGE: ${esc(r.edge)}</div>`:""}
+      ${blocked.length?blocked.map(b=>`<div class="gate">BLOCKED: ${esc(b)}</div>`).join(""):(r.tradeable?`<div class="gate ok">Kavach would take this trade</div>`:`<div class="gate">Signal not strong enough (needs 60)</div>`)}
+      ${r.direction==="short"?`<div class="gate" style="background:var(--warn-soft);color:var(--warn)">Bearish: Kavach trades this only as a put spread (needs Alpaca keys for US option prices). Stock short-selling is never used.</div>`:""}
+      ${plan?`<div class="ticket">BUY ${plan.qty} ${r.symbol} LIMIT ${plan.entry}\nStop-loss  ${plan.stop}\nTake-profit ${plan.target}${plan.risk&&plan.risk.max_loss?`\nMax loss ${money(plan.risk.max_loss)} · target ${money(plan.risk.target_profit)}`:""}</div>`:""}
+      <label><input type="checkbox" id="ovr"> Practice override: place it on paper even though Kavach's gates say no. The risk engine still sizes it.</label>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><input type="text" id="yes" placeholder='type "yes"' autocomplete="off"><button class="btn" id="buy" disabled>Place paper BUY</button></div>
+      <div class="msg" id="msg">Paper simulator: the order fills only when the live price is at or below the limit. Kavach re-checks the price the moment you confirm, so the final limit can differ by a few cents from this ticket.</div>`;
+    const canNormal=r.tradeable&&plan&&plan.ok;
+    const notLong=r.direction!=="long";
+    if(notLong&&!canNormal){$("#ovr").disabled=true;$("#ovr").parentElement.style.opacity=.5}
+    const upd=()=>{$("#buy").disabled=$("#yes").value.trim().toLowerCase()!=="yes"||(!canNormal&&(!$("#ovr").checked||notLong))||r.is_index};
+    $("#yes").oninput=upd; $("#ovr").onchange=upd; upd();
+    if(r.is_index) $("#msg").textContent="An index can't be bought like a share - Kavach trades it with options only.";
+    else if(notLong&&!canNormal) $("#msg").textContent="Kavach's view isn't bullish here, so there's no BUY to practise. Pick a LONG stock from the list.";
+    $("#buy").onclick=async()=>{ $("#buy").disabled=true; $("#msg").className="msg"; $("#msg").textContent="Placing…";
+      try{const o=await api("/api/trade",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({symbol:sym,confirm:$("#yes").value,override:$("#ovr").checked})});
+        $("#msg").className="msg ok";
+        $("#msg").textContent=o.filled?`Paper order #${o.id} FILLED at $${o.fill_price}`:`Paper order #${o.id} placed - waiting for the price to reach $${o.plan.entry}`;
+        log(`#${o.id} ${sym} BUY ${o.plan.qty} @ limit ${o.plan.entry} -> ${o.filled?"filled at "+o.fill_price:"waiting to fill"}${o.plan.demo_override?" (practice override)":""}`);
+        $("#yes").value=""; refreshTrades();
+      }catch(e){$("#msg").className="msg err";$("#msg").textContent=e.message}};
+  }catch(e){$("#ana").innerHTML=`<div class="gate">Could not analyse: ${esc(e.message)}</div>`}
+}
+async function refreshTrades(){
+  try{const ts=await api("/api/trades");drawLines(ts);
+    $("#trades").innerHTML=ts.length?ts.map(t=>{const p=t.plan,open=t.status!=="closed";
+      const st=open?(p.filled?`<span class="tag" style="background:var(--good-soft);color:var(--good)">open</span>`:`<span class="tag" style="background:var(--warn-soft);color:var(--warn)">waiting to fill</span>`)
+        :`<span class="tag" style="background:var(--code);color:var(--muted)" title="${esc(t.ref)}">closed</span>`;
+      const last=open?(t.last?t.last.toFixed(2):"-"):(p.exit_price?p.exit_price.toFixed(2):"-");
+      return `<tr><td>${t.id}</td><td><b>${t.symbol}</b>${p.demo_override?' <span class="tag" style="background:var(--warn-soft);color:var(--warn)">override</span>':""}</td><td class="n">${t.qty}</td>
+       <td class="n">${(p.fill_price||p.entry).toFixed(2)}</td><td class="n">${p.stop.toFixed(2)}</td><td class="n">${p.target.toFixed(2)}</td><td class="n">${last}</td>
+       <td class="n ${t.pnl>=0?"up":"down"}">${t.pnl!==undefined?money(t.pnl):"-"}</td><td>${st}</td>
+       <td>${open?`<button class="btn sm ghost" data-c="${t.id}">${p.filled?"Close now":"Cancel"}</button>`:""}</td></tr>`}).join("")
+      :`<tr><td colspan="10" style="color:var(--muted)">No paper trades yet. Pick a stock, type "yes", place one.</td></tr>`;
+    document.querySelectorAll("[data-c]").forEach(b=>b.onclick=async()=>{b.disabled=true;
+      try{const o=await api("/api/close",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:+b.dataset.c})});log(`#${b.dataset.c} ${o.result}`)}catch(e){log("close failed: "+e.message)}
+      refreshTrades()});
+  }catch(e){}
+}
+async function manage(){
+  try{const o=await api("/api/manage",{method:"POST"});o.log.filter(l=>!l.endsWith("nothing to close")).forEach(log);
+    if(!o.log.some(l=>!l.endsWith("nothing to close"))) log("exit manager: nothing to close");}catch(e){log("exit manager error: "+e.message)}
+  refreshTrades();
+}
+async function stateTick(){
+  try{const s=await api("/api/state");
+    $("#mkt-us").className="pill "+(s.open.US?"open":"closed");$("#mkt-us").textContent="US "+(s.open.US?"OPEN":"closed");
+    $("#mkt-in").className="pill "+(s.open.IN?"open":"closed");$("#mkt-in").textContent="India "+(s.open.IN?"OPEN":"closed");
+    $("#halt").hidden=!s.halted;}catch(e){}
+  $("#clock").textContent="New York "+new Date().toLocaleTimeString("en-US",{timeZone:"America/New_York"});
+}
+function select(s){sym=s;localStorageSet("sym",s);$("#sym").textContent=s;$("#px").textContent="…";$("#chg").textContent="";
+  renderWL();loadBars(true);analyze();refreshTrades();quotes()}
+document.querySelectorAll("#tf button").forEach(b=>b.onclick=()=>{interval=b.dataset.i;
+  document.querySelectorAll("#tf button").forEach(x=>x.setAttribute("aria-pressed",x===b));delete prevClose[sym];loadBars(true)});
+makeChart(); stateTick(); select(sym);
+setInterval(quotes,5000); setInterval(()=>loadBars(false),20000); setInterval(refreshTrades,5000);
+setInterval(manage,30000); setInterval(stateTick,10000); setTimeout(manage,3000);
+</script>
+</body>
+</html>

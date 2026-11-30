@@ -133,3 +133,11 @@ def state_set(key: str, value) -> None:
     with _conn() as c:
         c.execute("CREATE TABLE IF NOT EXISTS state(key TEXT PRIMARY KEY, value TEXT)")
         c.execute("INSERT OR REPLACE INTO state VALUES(?,?)", (key, json.dumps(value)))
+
+
+def all_trades(n: int = 50) -> list[dict]:
+    with _conn() as c:
+        rows = c.execute("SELECT id,ts,mode,symbol,side,qty,kind,detail,status,broker_ref FROM trades "
+                         "ORDER BY id DESC LIMIT ?", (n,)).fetchall()
+    return [{"id": r[0], "ts": r[1], "mode": r[2], "symbol": r[3], "side": r[4], "qty": r[5], "kind": r[6],
+             "plan": json.loads(r[7] or "{}"), "status": r[8], "ref": r[9]} for r in rows]

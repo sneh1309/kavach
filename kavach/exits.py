@@ -57,7 +57,9 @@ def spread_pnl(plan: dict, positions: dict) -> tuple[float | None, float | None]
     return pnl, round(close_value, 2)
 
 
-def manage(broker) -> list[str]:
+def manage(broker, market: str | None = None) -> list[str]:
+    """Check open trades. With `market`, only that market's trades (each broker manages its own)."""
+    from .markets import market_of
     cfg = settings()
     ocfg = cfg["options"]
     auto = cfg.get("exits", {}).get("auto_close", True) and cfg["mode"] != "manual"
@@ -70,6 +72,8 @@ def manage(broker) -> list[str]:
     today = dt.date.today()
 
     for tid, symbol, kind, qty, plan in journal.open_trades():
+        if market and market_of(symbol) != market:
+            continue
         plan = {**plan, "qty": int(qty)}
         try:
             price = broker.last_price(symbol)
@@ -94,6 +98,8 @@ def manage(broker) -> list[str]:
                 continue  # broker-side stop/target already protects it
             why = exit_reason_stock(plan, price)
             if why:
+                plan["exit_price"] = round(price, 2)
+                journal.update_detail(tid, {k: v for k, v in plan.items() if k != "qty"})
                 log.append(_close(broker, tid, symbol, why, auto,
                                   lambda: broker.close_stock(symbol, plan["qty"], price),
                                   f"SELL {plan['qty']} {symbol} LIMIT ~{price}"))

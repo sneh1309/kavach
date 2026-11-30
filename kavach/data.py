@@ -83,6 +83,30 @@ def _bars_yfinance(symbol: str, days: int) -> Bars:
                 df["High"].tolist(), df["Low"].tolist(), df["Close"].tolist(), df["Volume"].tolist())
 
 
+def live_price(symbol: str) -> float:
+    """Latest traded price (seconds-to-minutes fresh during market hours). Read-only, free."""
+    import yfinance as yf
+    from .markets import yahoo_symbol
+    try:
+        px = float(yf.Ticker(yahoo_symbol(symbol)).fast_info["last_price"])
+        if px > 0:
+            return px
+    except Exception:
+        pass
+    return get_bars(symbol, days=10).closes[-1]
+
+
+def intraday_bars(symbol: str, interval: str = "5m", period: str = "5d") -> list[dict]:
+    """Candles for charts: [{time (unix s), open, high, low, close, volume}]."""
+    import yfinance as yf
+    from .markets import yahoo_symbol
+    df = yf.Ticker(yahoo_symbol(symbol)).history(period=period, interval=interval)
+    df = df.dropna(subset=["Open", "High", "Low", "Close"])
+    return [{"time": int(ts.timestamp()), "open": round(float(r.Open), 4), "high": round(float(r.High), 4),
+             "low": round(float(r.Low), 4), "close": round(float(r.Close), 4), "volume": float(r.Volume)}
+            for ts, r in df.iterrows()]
+
+
 def get_news(symbol: str, limit: int = 8) -> list[dict]:
     """Recent headlines (last 3 days). Returns [{id, headline, summary, created_at, source}]."""
     from .markets import market_of
