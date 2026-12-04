@@ -67,6 +67,14 @@ td{padding:7px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
 td.n{text-align:right;font-family:var(--mono)}
 .up{color:var(--good)} .down{color:var(--bad)}
 .tag{padding:2px 7px;border-radius:6px;font:600 11px var(--body)}
+.ap{margin:0 16px 12px}.ap .apbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 12px;border-bottom:1px solid var(--line)}
+.ap .apgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr)}
+.ap .apgrid>div{padding:10px 12px;min-width:0}.ap .apgrid>div+div{border-left:1px solid var(--line)}
+#apfeed{font:12px/1.6 var(--mono);max-height:260px;overflow:auto}
+#apfeed div{padding:1px 0}#apfeed .buy{color:var(--good);font-weight:600}#apfeed .sell{color:var(--accent);font-weight:600}
+#apfeed .signal{color:var(--ink)}#apfeed .skip,#apfeed .info{color:var(--muted)}
+.apstat{font:600 13px var(--mono)}.apstat .big{font-size:20px}
+@media (max-width:1100px){.ap .apgrid{grid-template-columns:1fr}.ap .apgrid>div+div{border-left:0;border-top:1px solid var(--line)}}
 #log{font:12px/1.6 var(--mono);padding:10px 12px;max-height:230px;overflow:auto;white-space:pre-wrap}
 @media (max-width:1100px){.desk{grid-template-columns:1fr}.lower{grid-template-columns:1fr}#wl{display:flex;overflow-x:auto}#wl button{width:auto;gap:8px;border-bottom:0;border-right:1px solid var(--line)}}
 </style>
@@ -92,6 +100,19 @@ td.n{text-align:right;font-family:var(--mono)}
   </div>
 
   <div class="box"><h3>Kavach's decision</h3><div class="pane" id="ana">Loading analysis…</div></div>
+</div>
+
+<div class="box ap">
+  <div class="apbar"><h3 style="margin:0;border:0;padding:0">Autopilot · options (paper)</h3>
+    <div class="tf" id="apund"></div>
+    <span class="pill" id="apstate">…</span><span class="sp" style="flex:1"></span>
+    <span class="apstat">Day P&amp;L <span class="big" id="appnl">-</span></span></div>
+  <div class="apgrid">
+    <div><div class="tbl"><table><thead><tr><th>Option</th><th class="n">Qty</th><th class="n">Entry</th><th class="n">Exit</th><th class="n">P&amp;L</th><th>Status</th></tr></thead>
+      <tbody id="aptrades"><tr><td colspan="6" style="color:var(--muted)">No Autopilot trades yet today.</td></tr></tbody></table></div>
+      <p style="color:var(--muted);font-size:12px;margin:8px 0 0">Paper premiums are modelled (indices from the VIX, stocks from their own volatility). ● = session running now. Markers on the chart: ▲ buy (CALL/PUT) · ▼ exit.</p></div>
+    <div><div id="apfeed">Waiting for today's session…</div></div>
+  </div>
 </div>
 
 <div class="lower">
@@ -128,6 +149,7 @@ async function loadBars(fit){
   // chart times in New York local for the axis labels
   candles.setData(d.bars); e20.setData(d.ema20); e50.setData(d.ema50);
   if(fit) chart.timeScale().fitContent();
+  applyMarkers();
   if(d.bars.length) prevClose[sym]=prevClose[sym]??d.bars[0].open;
 }
 let bounds=null;   // keep stop/target inside the visible price range
@@ -140,6 +162,45 @@ function drawLines(trades){
   if(!t) return;
   const p=t.plan, add=(price,color,title,style)=>lines.push(candles.createPriceLine({price,color,lineWidth:2,lineStyle:style,axisLabelVisible:true,title}));
   add(p.target,"#16794a","target",2); add(p.fill_price||p.entry,css("--ink"),p.filled?"filled":"buy limit",0); add(p.stop,"#c92a2a","stop",2);
+}
+let apUnd=localStorageGet("apund")||"SPY", apMarkers=[];
+const ivSec={"1m":60,"5m":300,"15m":900,"1d":86400};
+function applyMarkers(){const step=ivSec[interval]||300;
+  candles.setMarkers(sym===apUnd&&interval!=="1d"?apMarkers.map(m=>({...m,time:Math.floor(m.t/step)*step})).sort((a,b)=>a.time-b.time):[])}
+async function autopilot(){
+  try{const a=await api(`/api/autopilot?underlying=${apUnd}`);
+    const cur=a.currency||"$", fmt=n=>(n<0?"-":"")+cur+Math.abs(n).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
+    const lab={"running":"RUNNING","day done":"day done","not started":"not started yet","stopped":"STOPPED unexpectedly"}[a.status]||a.status;
+    $("#apstate").className="pill "+(a.status==="running"?"open":"closed");
+    $("#apstate").style.cssText=a.status==="stopped"?"background:var(--bad-soft);color:var(--bad)":"";
+    $("#apstate").textContent=lab;
+    $("#appnl").innerHTML=a.trades.length?`<span class="${a.day_pnl>=0?"up":"down"}">${fmt(a.day_pnl)}</span>`:"-";
+    $("#aptrades").innerHTML=a.trades.length?a.trades.map(t=>`<tr><td><b>${esc(t.symbol)}</b> <span class="tag" style="background:${t.kind==="CE"||t.kind==="C"?"var(--good-soft);color:var(--good)":"var(--bad-soft);color:var(--bad)"}">${t.kind==="CE"||t.kind==="C"?"CALL":"PUT"}</span></td>
+      <td class="n">${t.qty}</td><td class="n">${t.entry!=null?t.entry.toFixed(2):"-"}</td><td class="n">${t.exit!=null?t.exit.toFixed(2):"-"}</td>
+      <td class="n ${t.pnl>=0?"up":"down"}">${t.pnl!=null?fmt(t.pnl):"open"}</td><td title="${esc(t.reason)}">${t.status==="closed"?esc(t.reason||"closed"):'<span class="tag" style="background:var(--good-soft);color:var(--good)">open</span>'}</td></tr>`).join("")
+      :`<tr><td colspan="6" style="color:var(--muted)">No Autopilot trades yet today.</td></tr>`;
+    const tz=a.market==="IN"?"Asia/Kolkata":"America/New_York";
+    $("#apfeed").innerHTML=a.events.length?a.events.slice().reverse().map(e=>`<div class="${e.kind}">${new Date(e.t*1000).toLocaleTimeString("en-US",{timeZone:tz,hour:"2-digit",minute:"2-digit",hour12:false})}  ${esc(e.msg)}</div>`).join("")
+      :`Waiting for today's ${a.underlying} session. ${a.market==="IN"?"It starts at 09:05 IST and trades from 09:45 IST, after the 30-minute opening range.":"It starts at 9:20 ET and trades from 10:00 ET, after the 30-minute opening range."}`;
+    apMarkers=a.events.filter(e=>e.kind==="buy"||e.kind==="sell").map(e=>{const buy=e.kind==="buy", call=(sym=>sym.endsWith("CE")||/C[0-9]{8}$/.test(sym))(e.msg.split(" ")[3]||"");
+      const pnl=(e.msg.match(/P&L ([^ |]+)/)||[])[1];
+      return {t:e.t,position:buy?"belowBar":"aboveBar",shape:buy?"arrowUp":"arrowDown",color:buy?"#16794a":"#d9480f",
+              text:buy?("BUY "+(call?"CALL":"PUT")):("EXIT "+(pnl||""))}});
+    applyMarkers();
+  }catch(e){$("#apstate").textContent="unavailable"}
+}
+let apMarket={};
+async function apSessions(){   // buttons = every name trading today (auto-pick decides them)
+  let list=[];try{list=await api("/api/autopilot/sessions")}catch(e){}
+  if(!list.length) list=[{underlying:"SPY",market:"US"},{underlying:"NIFTY",market:"IN"}];
+  list.forEach(s=>apMarket[s.underlying]=s.market);
+  const cur=list.find(s=>s.underlying===apUnd), live=list.find(s=>s.status==="running");
+  if(!cur||(!apSessions.done&&cur.status!=="running"&&live)) apUnd=(live||list[0]).underlying;   // first load: open a live one
+  apSessions.done=true;
+  $("#apund").innerHTML=list.map(s=>`<button data-u="${esc(s.underlying)}" aria-pressed="${s.underlying===apUnd}" title="${esc(s.market)} · ${esc(s.status||"")}">${esc(s.underlying)}${s.status==="running"?" ●":""}</button>`).join("");
+  document.querySelectorAll("#apund button").forEach(b=>b.onclick=()=>{apUnd=b.dataset.u;localStorageSet("apund",apUnd);
+    document.querySelectorAll("#apund button").forEach(x=>x.setAttribute("aria-pressed",x===b));
+    if(apMarket[apUnd]==="US")select(apUnd);autopilot()});
 }
 function renderWL(q){
   $("#wl").innerHTML=US.map(s=>`<button data-s="${s}" aria-current="${s===sym}"><b>${s}</b><span>${q&&q[s]?q[s].toFixed(2):"…"}</span></button>`).join("");
@@ -211,12 +272,14 @@ async function stateTick(){
     $("#halt").hidden=!s.halted;}catch(e){}
   $("#clock").textContent="New York "+new Date().toLocaleTimeString("en-US",{timeZone:"America/New_York"});
 }
-function select(s){sym=s;localStorageSet("sym",s);$("#sym").textContent=s;$("#px").textContent="…";$("#chg").textContent="";
+function select(s){if(!US.includes(s))US.push(s);sym=s;localStorageSet("sym",s);$("#sym").textContent=s;$("#px").textContent="…";$("#chg").textContent="";
   renderWL();loadBars(true);analyze();refreshTrades();quotes()}
 document.querySelectorAll("#tf button").forEach(b=>b.onclick=()=>{interval=b.dataset.i;
   document.querySelectorAll("#tf button").forEach(x=>x.setAttribute("aria-pressed",x===b));delete prevClose[sym];loadBars(true)});
 makeChart(); stateTick(); select(sym);
 setInterval(quotes,5000); setInterval(()=>loadBars(false),20000); setInterval(refreshTrades,5000);
+setInterval(autopilot,5000); apSessions().then(()=>{if(apMarket[apUnd]==="US"&&sym!==apUnd)select(apUnd);autopilot()});
+setInterval(apSessions,30000);
 setInterval(manage,30000); setInterval(stateTick,10000); setTimeout(manage,3000);
 </script>
 </body>

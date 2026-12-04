@@ -39,7 +39,36 @@ One good day proves nothing. The 60-day numbers below are what count.
 | Every 20 s | Live price check: **stop-loss −25%**, **target +50%**, **trailing stop** (breakeven at +30%, then 20% below the peak) |
 | 15:15 | **Square-off**, unless the overnight rule says hold |
 
-**Limits each day:** max 3 trades, stop after 2 losses or a 2% daily loss, 15-minute cool-down after an exit, one position at a time.
+**Limits each day:** up to 6 entries, stop after 3 losses or a 2% daily loss (which also closes everything still open), 5-minute cool-down after an exit.
+
+## Multiple trades, back-to-back
+
+- **Entry setups:** *opening-range breakout*; *trend pullback* (an established trend dips to the 9 EMA and closes back through it); *swing breakout* (a new 30-minute high or low in the trend).
+- **Up to 2 positions at once.** A second trade in the same direction is added **only once the first is risk-free** (its stop is at or above its entry).
+- **Total open risk is capped** at 2% of capital across all positions, and each trade risks at most 1%.
+- **Never a call and a put at the same time.** An opposite signal **closes the current trade, then reverses** (back-to-back).
+- **Every trade keeps a 2:1 reward-to-risk** (target +50%, stop −25%).
+
+Which of these each market uses is decided by evidence (next section).
+
+## NIFTY and BANKNIFTY side by side
+
+`kavach autotrade` trades **every index in `autotrader.underlyings`** (default: NIFTY and BANKNIFTY) at the same
+time, each in its own session and log. This gets more trades a day **without loosening the entry rules**.
+
+- **One shared daily loss limit (2%)** across both. If BANKNIFTY loses enough, NIFTY stops too and closes its positions.
+- **One shared open-risk cap (2%)** across both, so two indices never put more money at risk than one would.
+- BANKNIFTY stays **paper only** until it passes the walk-forward test; NIFTY can go live under the usual switches.
+
+| 59 real days (Sep–Dec 2026), ₹5,00,000 | Trades | Per day | Avg per trade | Net | Worst day | Max drawdown |
+|---|---|---|---|---|---|---|
+| NIFTY alone | 57 | 1.0 | +0.29R | +₹60,482 (+12.1%) | −₹5,362 | 2.2% |
+| **NIFTY + BANKNIFTY** | **88** | **1.5** | **+0.28R** | **+₹92,469 (+18.5%)** | **−₹8,010** | **3.4%** |
+
+The last third of those days: 29 trades, +₹42,262 (+8.5%). No day hit the combined 2% loss limit.
+Looser rules (one confirmation, a 15-minute range) reached 2.2 trades a day but doubled the drawdown and weakened
+on recent days, so they are **not** used.
+
 
 ## The deep analysis on each candle
 
@@ -84,6 +113,42 @@ Backtest on 59 real NIFTY days (Sep–Nov 2026), option premiums modelled from I
     last 19 days they had never seen. On those unseen days the edge was smaller (+0.16R, +1.7%) but still
     positive. 37 trades is a small sample, premiums are modelled rather than real quotes, and markets change.
     Paper-trade for at least 4 weeks and re-run `--walkforward` monthly.
+
+## More trades, or better trades? (tested)
+
+| Underlying | Classic (1 trade at a time) | Best multi-trade version | Default now |
+|---|---|---|---|
+| **NIFTY** | 37 trades, +0.32R, +9.0% | **2 positions + pullback re-entries: 56 trades, 55% wins, +0.31R, +12.7%, DD 2.2%** (recent third +0.42R) | **multi-trade** |
+| **QQQ** | **23 trades, +0.52R, +10.2%** | best multi: +0.18R, +6.8% | **classic** |
+| **SPY** | **44 trades, +0.24R, +8.0%** | all multi versions worse, down to −3.1% | **classic** |
+| **BANKNIFTY** | 15 trades, −0.04R, −0.5% | multi + swing: 31 trades, +0.26R, +6.4% | multi + swing, **paper only** |
+
+More trades helped NIFTY and hurt the US index ETFs, so the defaults differ per market.
+
+## Research across markets (Dec 2026)
+
+About 60 real trading days per underlying. "Stress" = 3x slippage. "Unseen" = the walk-forward test on days the tuning never saw.
+
+| Underlying | Base result | Under stress | Unseen days | Verdict |
+|---|---|---|---|---|
+| **NIFTY** | 37 trades, 51% wins, +0.32R, +9.0%, DD 3.7% | +3.3% (still positive) | +0.17R, +1.6% | **Robust: the main pick** |
+| **QQQ** (US) | 23 trades, 65% wins, +0.52R, +10.2%, DD 3.3% | +6.2% | +0.37R, +3.0% | Edge |
+| **SPY** (US) | 44 trades, 52% wins, +0.24R, +8.0%, DD 2.8%, with **its own settings** (at the money, 15-minute range, 1 confirmation) | – | +0.29R, +2.5% | Edge only with these settings |
+| **BANKNIFTY** | 15 trades, 27% wins, −0.04R, −0.5% | −2.2% | failed | **No edge: paper only, live refused** |
+
+These settings are built in per underlying. Untested underlyings are paper-only until you run `--backtest` and `--walkforward`.
+
+## US market (paper)
+
+```powershell
+kavach autotrade --underlying QQQ      # or SPY - New York hours, daily expiries, $1 strikes
+kavach autotrade --replay 2026-11-30 --underlying QQQ
+```
+
+Session: opening range 9:30–10:00 ET, entries until 15:00, square-off 15:45. Premiums are modelled from the VIX.
+**Account size matters:** at 1% risk, a $10,000 account can only afford next-day options on SPY/QQQ.
+Live US orders aren't wired yet. They need a broker with an options API, such as Interactive Brokers or Alpaca;
+Wealthsimple and Questrade have none.
 
 ## Live trading (Angel One): safety design
 

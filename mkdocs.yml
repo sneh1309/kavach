@@ -27,6 +27,7 @@ theme:
 nav:
   - Home: index.md
   - Autopilot (auto-trading): autopilot.md
+  - Auto-pick (balance + movers): auto-pick.md
   - Getting started:
       - One-click install: install.md
       - Family guide (simple): family-guide.md

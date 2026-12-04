@@ -13,9 +13,10 @@ function Local-Time([int]$h, [int]$m, [string]$tzId) {
     return [TimeZoneInfo]::ConvertTime($marketTime, $tz, [TimeZoneInfo]::Local)
 }
 
-function New-KavachTask($name, $arguments, $trigger) {
+function New-KavachTask($name, $arguments, $trigger, [int]$limitMinutes = 20) {
+    # Short jobs are capped at 20 minutes; the Autopilot runs all session, so it gets a longer limit.
     $action = New-ScheduledTaskAction -Execute $exe -Argument $arguments -WorkingDirectory $root
-    $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Minutes 20) `
+    $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Minutes $limitMinutes) `
         -MultipleInstances IgnoreNew
     Register-ScheduledTask -TaskName $name -Action $action -Trigger $trigger -Settings $settings -Force | Out-Null
     Write-Host "registered $name ($arguments) at $($trigger.StartBoundary)"
@@ -25,9 +26,16 @@ function New-KavachTask($name, $arguments, $trigger) {
 New-KavachTask "Kavach-Scan-India" "autoscan IN" (New-ScheduledTaskTrigger -Daily -At (Local-Time 9 45 "India Standard Time"))
 New-KavachTask "Kavach-Scan-US"    "autoscan US" (New-ScheduledTaskTrigger -Daily -At (Local-Time 10 0 "Eastern Standard Time"))
 
-# Autopilot (only if you enable it with -Autopilot): starts 09:05 IST, stops by itself after the close
+# Autopilot (only if you enable it with -Autopilot). Each market: read the balance, pick today's movers
+# from the tested universe, trade them, stop by itself after the close.
 if ($args -contains "-Autopilot") {
-    New-KavachTask "Kavach-Autopilot-India" "autotrade" (New-ScheduledTaskTrigger -Daily -At (Local-Time 9 5 "India Standard Time"))
+    New-KavachTask "Kavach-Autopilot-India" "autotrade --auto --market IN" `
+        (New-ScheduledTaskTrigger -Daily -At (Local-Time 9 5 "India Standard Time")) 420
+    New-KavachTask "Kavach-Autopilot-US" "autotrade --auto --market US" `
+        (New-ScheduledTaskTrigger -Daily -At (Local-Time 9 20 "Eastern Standard Time")) 420
+    # Weekly re-test of every candidate stock/index (which ones still have an edge)
+    New-KavachTask "Kavach-Universe" "universe --refresh" `
+        (New-ScheduledTaskTrigger -Weekly -DaysOfWeek Sunday -At 5pm) 480
 }
 
 # Exit manager every 15 minutes, all day; it only acts for markets that are open

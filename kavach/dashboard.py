@@ -149,10 +149,59 @@ async def trade(t: TradeIn):
     return await run_in_threadpool(run)
 
 
+@app.get("/api/autopilot/sessions")
+async def autopilot_sessions():
+    """Every underlying with an Autopilot session today (auto-pick chooses them, so they vary)."""
+    from .autopilot import session_events_path, session_status
+    from .autotrader import MARKETS
+
+    def run():
+        out = []
+        for mkt in ("US", "IN"):
+            day = dt.datetime.now(MARKETS[mkt]["tz"]).date()
+            folder = session_events_path(mkt, "X", day).parent
+            for f in sorted(folder.glob(f"{mkt}-*-{day.isoformat()}.events.jsonl")):
+                und = f.name[len(mkt) + 1:-len(f"-{day.isoformat()}.events.jsonl")]
+                out.append({"underlying": und, "market": mkt, "status": session_status(mkt, und, day)})
+        return out
+    return await run_in_threadpool(lambda: cached("ap:sessions", 10, run))
+
+
+@app.get("/api/autopilot")
+async def autopilot(underlying: str = "SPY"):
+    """Today's Autopilot session for one underlying: decisions, chart markers, trades, day P&L."""
+    from .autopilot import read_events, session_status
+    from .autotrader import MARKETS, market_for
+    und = underlying.upper()
+
+    def run():
+        mkt = market_for(und)
+        prof = MARKETS[mkt]
+        day = dt.datetime.now(prof["tz"]).date()
+        ev = read_events(mkt, und, day)
+        rows = []
+        for r in journal.all_trades(200):
+            p = r["plan"]
+            c = p.get("contract") or {}
+            if r["kind"] != "option_intraday" or not str(r["symbol"]).startswith(und):
+                continue
+            if not str(r["ts"]).startswith(day.isoformat()) and r["status"] == "closed":
+                continue
+            pnl = round((p["exit_price"] - p["entry"]) * r["qty"], 2) if p.get("exit_price") else None
+            rows.append({"id": r["id"], "symbol": r["symbol"], "qty": r["qty"], "kind": c.get("kind"),
+                         "entry": p.get("entry"), "exit": p.get("exit_price"), "pnl": pnl,
+                         "status": r["status"], "reason": p.get("reason", "")})
+        return {"underlying": und, "market": mkt, "currency": prof["currency"], "day": day.isoformat(),
+                "status": session_status(mkt, und, day),
+                "events": ev[-80:], "trades": rows,
+                "day_pnl": round(sum(r["pnl"] or 0 for r in rows), 2)}
+    return await run_in_threadpool(lambda: cached(f"ap:{und}", 5, run))
+
+
 @app.get("/api/trades")
 async def trades():
     def run():
-        rows = [r for r in journal.all_trades(40) if r["mode"] == "paper"]
+        rows = [r for r in journal.all_trades(40) if r["mode"] == "paper" and r["kind"] == "stock"]
         for r in rows:
             p = r["plan"]
             entry = p.get("fill_price") or p.get("entry")

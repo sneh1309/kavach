@@ -27,12 +27,54 @@ from . import indicators as ind
 from . import options_math as om
 
 IST = ZoneInfo("Asia/Kolkata")
-UNDERLYING_YAHOO = {"NIFTY": "^NSEI", "BANKNIFTY": "^NSEBANK", "FINNIFTY": "NIFTY_FIN_SERVICE.NS"}
-VOLUME_PROXY = {"NIFTY": "NIFTYBEES.NS", "BANKNIFTY": "BANKBEES.NS"}   # index has no volume of its own
+ET = ZoneInfo("America/New_York")
+UNDERLYING_YAHOO = {"NIFTY": "^NSEI", "BANKNIFTY": "^NSEBANK", "FINNIFTY": "NIFTY_FIN_SERVICE.NS",
+                    "SPY": "SPY", "QQQ": "QQQ", "IWM": "IWM"}
+VOLUME_PROXY = {"NIFTY": "NIFTYBEES.NS", "BANKNIFTY": "BANKBEES.NS",   # an index has no volume of its own
+                "SPY": "SPY", "QQQ": "QQQ", "IWM": "IWM"}
+
+# Per-market session facts. US index ETFs (SPY/QQQ/IWM) have option expiries every weekday.
+MARKETS = {
+    "IN": {"tz": IST, "open": "09:15", "close": "15:30", "expiry_time": "15:30", "vix": "^INDIAVIX",
+           "risk_free": 0.065, "currency": "₹"},
+    "US": {"tz": ET, "open": "09:30", "close": "16:00", "expiry_time": "16:00", "vix": "^VIX",
+           "risk_free": 0.04, "currency": "$"},
+}
+US_ETFS = {"SPY", "QQQ", "IWM"}
+US_STOCKS = {  # liquid US-listed options (weekly Friday expiries)
+    "DIA", "AAPL", "MSFT", "NVDA", "AMZN", "META", "GOOGL", "TSLA", "AMD", "AVGO", "NFLX", "JPM", "BAC", "WFC",
+    "GS", "XOM", "CVX", "COIN", "PLTR", "MU", "INTC", "UBER", "DIS", "BA", "WMT", "COST", "CRM", "ORCL", "ADBE",
+    "PYPL", "MSTR", "SMCI", "ARM", "LLY", "UNH", "V", "MA", "HD", "NKE", "SBUX",
+    # Canadian companies also listed in New York (options in USD through IBKR)
+    "SHOP", "RY", "TD", "ENB", "CNQ", "CP", "CNI", "BMO", "BNS", "SU"}
+CANADA_DUAL = {"SHOP", "RY", "TD", "ENB", "CNQ", "CP", "CNI", "BMO", "BNS", "SU"}
+US_UNDERLYINGS = US_ETFS | US_STOCKS
+INDEX_LIKE = {"NIFTY", "BANKNIFTY", "FINNIFTY"} | US_ETFS     # priced from the market's VIX
+
+
+def market_for(underlying: str) -> str:
+    return "US" if underlying.upper() in US_UNDERLYINGS else "IN"
+
+
+def yahoo_symbol(und: str) -> str:
+    und = und.upper()
+    return UNDERLYING_YAHOO.get(und) or (und if market_for(und) == "US" else f"{und}.NS")
+
+
+def volume_symbol(und: str) -> str:
+    """Indices have no volume of their own: use their ETF. Stocks use their own volume."""
+    return VOLUME_PROXY.get(und.upper()) or yahoo_symbol(und)
+
+
+def us_strike_step(spot: float) -> float:
+    """Near-the-money strike spacing of US single-stock options (approximate, for paper/replay)."""
+    return 1.0 if spot < 100 else 2.5 if spot < 500 else 5.0
 
 DEFAULTS = {
     "underlying": "NIFTY", "capital": 500000, "risk_per_trade_pct": 1.0, "max_premium_pct": 20.0,
-    "max_trades_per_day": 3, "max_losses_per_day": 2, "daily_loss_pct": 2.0, "cooldown_min": 15,
+    "max_trades_per_day": 6, "max_losses_per_day": 3, "daily_loss_pct": 2.0, "cooldown_min": 5,
+    "max_open_positions": 2, "max_open_risk_pct": 2.0, "reverse_on_opposite": True,
+    "triggers": ["orb", "pullback", "swing"],
     "opening_range_min": 30, "entry_start": "09:30", "entry_end": "14:30", "square_off": "15:15",
     "min_confirmations": 2, "strike_offset": -1, "min_days_to_expiry": 1,      # -1 = one strike in the money
     "stop_loss_pct": 25, "target_pct": 50, "trail_trigger_pct": 30, "trail_gap_pct": 20,
@@ -40,6 +82,37 @@ DEFAULTS = {
     "overnight_min_confidence": 0.6, "overnight_min_dte": 2,
     "slippage_pct": 1.0, "risk_free": 0.065, "require_edge_for_live": True, "min_backtest_trades": 30, "min_backtest_expectancy_r": 0.10,
 }
+
+
+US_DEFAULTS = {"capital": 10000, "risk_free": 0.04, "opening_range_min": 30, "entry_end": "15:00",
+               "square_off": "15:45", "min_option_price": 0.30}
+
+
+# Per-underlying settings from the Dec 2026 research run (~60 real days each, walk-forward checked,
+# stressed at 2x/3x slippage). Re-check monthly with `kavach autotrade --walkforward`.
+CLASSIC = {"max_open_positions": 1, "triggers": ["orb"], "max_trades_per_day": 3, "max_losses_per_day": 2,
+           "cooldown_min": 15}
+PROFILES = {
+    "NIFTY": {"triggers": ["orb", "pullback"], "max_open_positions": 2,
+              "verdict": "edge with multi-trade + pullback re-entries (+12.7% / 56 trades; last third "
+                         "+0.42R); robust to 3x slippage"},
+    "QQQ": {**CLASSIC, "verdict": "edge with ONE clean breakout trade a day (multi-trade hurt it)"},
+    "SPY": {**CLASSIC, "strike_offset": 0, "min_confirmations": 1, "opening_range_min": 15,
+            "verdict": "edge only with these SPY settings and one trade at a time (multi-trade lost money)"},
+    "BANKNIFTY": {"triggers": ["orb", "swing"], "no_edge": True,
+                  "verdict": "promising with multi-trade + swing (+6.4% / 31 trades) but failed an earlier "
+                             "walk-forward - PAPER ONLY until more data"},
+}
+
+
+def defaults_for(underlying: str) -> dict:
+    und = underlying.upper()
+    base = {**DEFAULTS, "underlying": und}
+    if market_for(und) == "US":
+        base.update(US_DEFAULTS)
+    prof = PROFILES.get(und, {"verdict": "untested underlying - run --backtest and --walkforward first",
+                              "no_edge": True})
+    return {**base, **prof}
 
 
 def hm(s: str) -> dt.time:
@@ -57,6 +130,7 @@ class Contract:
     kind: str              # "CE" | "PE"
     lot: int
     exchange: str = "NFO"
+    market: str = "IN"
 
 
 def choose_contract(master: list[dict], underlying: str, spot: float, kind: str, today: dt.date,
@@ -85,7 +159,12 @@ def choose_contract(master: list[dict], underlying: str, spot: float, kind: str,
 
 
 def contract_rules(master: list[dict], underlying: str) -> dict:
-    """Read expiry pattern, strike step and lot size from the REAL instrument list."""
+    """Read expiry pattern, strike step and lot size from the REAL instrument list.
+    US index ETFs: expiries every weekday, $1 strikes, 100 shares per contract."""
+    if market_for(underlying) == "US":
+        if underlying.upper() in US_STOCKS:     # weekly Friday expiries, strike spacing depends on price
+            return {"daily": False, "weekly": True, "weekday": 4, "step": "auto", "lot": 100}
+        return {"daily": True, "weekly": False, "weekday": 4, "step": 1.0, "lot": 100}
     import collections
     from .angelone import parse_expiry
     rows = [r for r in master if r.get("exch_seg") == "NFO" and r.get("name") == underlying
@@ -104,6 +183,10 @@ def contract_rules(master: list[dict], underlying: str) -> dict:
 
 def historical_expiry(day: dt.date, rules: dict, min_days: int) -> dt.date:
     d = day + dt.timedelta(days=min_days)
+    if rules.get("daily"):
+        while d.weekday() >= 5:
+            d += dt.timedelta(days=1)
+        return d
     if rules["weekly"]:
         while d.weekday() != rules["weekday"]:
             d += dt.timedelta(days=1)
@@ -121,15 +204,19 @@ def historical_expiry(day: dt.date, rules: dict, min_days: int) -> dt.date:
 def synthetic_contract(rules: dict, underlying: str, spot: float, kind: str, day: dt.date,
                        min_days: int = 1, strike_offset: int = 0) -> Contract:
     """For REPLAY of past days only: the contract that existed then (exchange holidays ignored)."""
-    step = rules["step"]
+    step = us_strike_step(spot) if rules["step"] == "auto" else rules["step"]
     k = round(spot / step) * step + (-1 if kind == "CE" else 1) * (-strike_offset) * step
     exp = historical_expiry(day, rules, min_days)
+    if market_for(underlying) == "US":     # OCC symbol, e.g. SPY261204C00680000
+        sym = f"{underlying}{exp:%y%m%d}{'C' if kind == 'CE' else 'P'}{int(round(k * 1000)):08d}"
+        return Contract(sym, "", exp, float(k), kind, rules["lot"], "OPRA", "US")
     return Contract(f"{underlying}{exp:%d%b%y}{int(k)}{kind}".upper(), "", exp, float(k), kind, rules["lot"])
 
 
 def model_premium(c: Contract, spot: float, now: dt.datetime, iv: float, r: float = 0.065) -> float:
-    """Black-Scholes premium (paper trading and replay). Expiry at 15:30 exchange time."""
-    exp = dt.datetime.combine(c.expiry, dt.time(15, 30), tzinfo=IST)
+    """Black-Scholes premium (paper trading and replay). Expiry at the market's closing time."""
+    m = MARKETS[getattr(c, "market", "IN")]
+    exp = dt.datetime.combine(c.expiry, hm(m["expiry_time"]), tzinfo=m["tz"])
     T = max((exp - now).total_seconds(), 60) / (365 * 86400)
     return max(0.05, om.bs_price(spot, c.strike, T, r, max(iv, 0.05), "call" if c.kind == "CE" else "put"))
 
@@ -172,28 +259,59 @@ class Setup:
     side: str | None             # "CE" | "PE" | None
     score: int
     reasons: list[str]
+    trigger: str = ""
+
+
+def entry_triggers(bars: list[dict], or_high: float, or_low: float, e9: list[float], e21: list[float],
+                   enabled=("orb",)) -> dict:
+    """Which entry setups fired on the just-closed candle, per side. Pure function (tested).
+      orb      - first close beyond the opening range
+      pullback - in an established trend (price already beyond the range), price dipped to the
+                 9 EMA and closed back through it: a second chance in the same direction
+      swing    - in an established trend, close beyond the last 30 minutes' high/low"""
+    c, prev = bars[-1]["close"], bars[-2]["close"]
+    hi6 = max(b["high"] for b in bars[-7:-1])
+    lo6 = min(b["low"] for b in bars[-7:-1])
+    out = {"CE": "", "PE": ""}
+    if "orb" in enabled:
+        if prev <= or_high < c:
+            out["CE"] = f"broke opening range high {or_high:.1f}"
+        if prev >= or_low > c:
+            out["PE"] = f"broke opening range low {or_low:.1f}"
+    if "pullback" in enabled:
+        if not out["CE"] and c > or_high and e9[-1] > e21[-1] and prev <= e9[-2] and c > e9[-1]:
+            out["CE"] = f"trend pullback: closed back above EMA9 {e9[-1]:.1f}"
+        if not out["PE"] and c < or_low and e9[-1] < e21[-1] and prev >= e9[-2] and c < e9[-1]:
+            out["PE"] = f"trend pullback: closed back below EMA9 {e9[-1]:.1f}"
+    if "swing" in enabled:
+        if not out["CE"] and c > or_high and prev <= hi6 < c:
+            out["CE"] = f"swing breakout above 30-min high {hi6:.1f}"
+        if not out["PE"] and c < or_low and prev >= lo6 > c:
+            out["PE"] = f"swing breakdown below 30-min low {lo6:.1f}"
+    return out
 
 
 def score_setup(bars: list[dict], or_high: float, or_low: float, vol_ratio: float | None,
-                macro: float, news: float, news_conf: float, min_conf: int) -> Setup:
-    """Deep analysis of the just-closed 5-min candle. Trigger + trend are required, then at least
-    `min_conf` confirmations (momentum, pattern, volume, world markets). Strong news or world
+                macro: float, news: float, news_conf: float, min_conf: int, triggers=("orb",)) -> Setup:
+    """Deep analysis of the just-closed 5-min candle. A trigger + the trend are required, then at
+    least `min_conf` confirmations (momentum, pattern, volume, world markets). Strong news or world
     markets AGAINST the trade veto it. Pure function (tested)."""
     if len(bars) < 22:
         return Setup(None, 0, ["warming up"])
     closes = [b["close"] for b in bars]
-    c, prev = closes[-1], closes[-2]
-    e9, e21 = ind.ema(closes, 9)[-1], ind.ema(closes, 21)[-1]
+    c = closes[-1]
+    e9s, e21s = ind.ema(closes, 9), ind.ema(closes, 21)
+    e9, e21 = e9s[-1], e21s[-1]
     rsi = ind.rsi(closes, 14) or 50
     pats = candle_patterns(bars)
-    for side, trig, trend, mom, pset, msign in (
-        ("CE", prev <= or_high < c, e9 > e21 and c > e21, 55 <= rsi <= 78, BULL_PATTERNS, 1),
-        ("PE", prev >= or_low > c, e9 < e21 and c < e21, 22 <= rsi <= 45, BEAR_PATTERNS, -1),
+    trig = entry_triggers(bars, or_high, or_low, e9s, e21s, triggers)
+    for side, trend, mom, pset, msign in (
+        ("CE", e9 > e21 and c > e21, 55 <= rsi <= 78, BULL_PATTERNS, 1),
+        ("PE", e9 < e21 and c < e21, 22 <= rsi <= 45, BEAR_PATTERNS, -1),
     ):
-        if not trig:
+        if not trig[side]:
             continue
-        reasons = [f"broke opening range {'high' if side == 'CE' else 'low'} "
-                   f"{or_high if side == 'CE' else or_low:.1f}"]
+        reasons = [trig[side]]
         if not trend:
             return Setup(None, 20, reasons + ["trend (EMA 9/21) does not agree - skip"])
         reasons.append(f"trend EMA9 {e9:.1f} {'>' if side == 'CE' else '<'} EMA21 {e21:.1f}")
@@ -211,10 +329,10 @@ def score_setup(bars: list[dict], or_high: float, or_low: float, vol_ratio: floa
             return Setup(None, 30, reasons + [f"VETO: world markets strongly against ({macro:+.2f})"])
         if news_conf >= 0.5 and news * msign <= -0.4:
             return Setup(None, 30, reasons + [f"VETO: news strongly against ({news:+.2f})"])
-        score = 50 + 12 * conf + (5 if rsi and 60 <= rsi <= 70 or 30 <= rsi <= 40 else 0)
+        score = 50 + 12 * conf + (5 if (60 <= rsi <= 70 or 30 <= rsi <= 40) else 0)
         if conf < min_conf:
             return Setup(None, score, reasons + [f"only {conf} confirmation(s), need {min_conf} - skip"])
-        return Setup(side, min(score, 100), reasons)
+        return Setup(side, min(score, 100), reasons, trig[side].split(":")[0].split(" ")[0])
     return Setup(None, 0, [])
 
 
@@ -265,12 +383,17 @@ class Position:
     def qty(self) -> int:
         return self.lots * self.contract.lot
 
+    @property
+    def open_risk(self) -> float:
+        """Money still at risk if the stop hits (0 once the stop is at or above entry)."""
+        return max(0.0, (self.entry - self.stop) * self.qty)
+
 
 @dataclass
 class DayEngine:
-    """Shared by live, paper and replay. `pricer(contract, spot, now)` -> premium;
-    `executor` has open(contract, lots, price, reason) -> (fill, trade_id) and
-    close(position, price, reason) -> fill."""
+    """Shared by live, paper and replay. Holds up to `max_open_positions` at once.
+    `pricer(contract, spot, now)` -> premium; `executor` has open(contract, lots, price, reason)
+    -> (fill, trade_id) and close(position, price, reason) -> fill."""
     cfg: dict
     master: list[dict]
     pricer: object
@@ -282,18 +405,26 @@ class DayEngine:
     news_conf: float = 0.0
     bars: list[dict] = field(default_factory=list)
     vols: dict = field(default_factory=dict)
-    pos: Position | None = None
+    positions: list[Position] = field(default_factory=list)
     trades: int = 0
     losses: int = 0
     pnl: float = 0.0
     last_exit: dt.datetime | None = None
     halted: str = ""
     results: list[dict] = field(default_factory=list)
+    # When several indices trade together: group(own_state) publishes this engine's realised P&L and
+    # open risk and returns every member's, so the daily loss limit and open-risk cap cover ALL of them.
+    group: object = None
 
     # ---------------------------------------------------------------- helpers
     def _todays(self):
         today = self.bars[-1]["time"].date()
         return [b for b in self.bars if b["time"].date() == today]
+
+    def _opening_range_today(self):
+        n = max(1, self.cfg["opening_range_min"] // 5)
+        first = self._todays()[:n]
+        return max(b["high"] for b in first), min(b["low"] for b in first)
 
     def _vol_ratio(self, t):
         v = self.vols.get(t)
@@ -301,6 +432,19 @@ class DayEngine:
         if not v or len(hist) < 10:
             return None
         return v / (sum(hist) / len(hist))
+
+    def open_risk(self) -> float:
+        return sum(p.open_risk for p in self.positions)
+
+    def group_totals(self) -> tuple[float, float]:
+        """(realised P&L today, open risk) for this engine, or for the whole group if one is set."""
+        if not self.group:
+            return self.pnl, self.open_risk()
+        members = self.group({"pnl": self.pnl, "open_risk": self.open_risk()})
+        return (sum(m.get("pnl", 0) for m in members), sum(m.get("open_risk", 0) for m in members))
+
+    def _loss_limit(self) -> float:
+        return -self.cfg["capital"] * self.cfg["daily_loss_pct"] / 100
 
     # ---------------------------------------------------------------- per candle
     def on_bar_close(self, bar: dict):
@@ -311,7 +455,7 @@ class DayEngine:
         if n_today == n_or:
             hi, lo = self._opening_range_today()
             self.log(now, f"opening range set: high {hi:.1f} / low {lo:.1f}")
-        if self.pos or self.halted or n_today <= n_or:
+        if self.halted or n_today <= n_or:
             return
         if not (hm(self.cfg["entry_start"]) <= now.time() <= hm(self.cfg["entry_end"])):
             return
@@ -319,16 +463,26 @@ class DayEngine:
             return
         hi, lo = self._opening_range_today()
         s = score_setup(self.bars, hi, lo, self._vol_ratio(bar["time"]), self.macro, self.news,
-                        self.news_conf, self.cfg["min_confirmations"])
+                        self.news_conf, self.cfg["min_confirmations"], tuple(self.cfg.get("triggers", ("orb",))))
         if s.reasons and s.reasons != ["warming up"]:
             self.log(now, f"{'SIGNAL ' + s.side if s.side else 'no trade'} (score {s.score}): " + "; ".join(s.reasons))
-        if s.side:
-            self._enter(s, bar["close"], now)
-
-    def _opening_range_today(self):
-        n = max(1, self.cfg["opening_range_min"] // 5)
-        first = self._todays()[:n]
-        return max(b["high"] for b in first), min(b["low"] for b in first)
+        if not s.side:
+            return
+        # opposite position(s): reverse (close first) or skip - never hold calls and puts together
+        opposite = [p for p in self.positions if p.contract.kind != s.side]
+        if opposite:
+            if not self.cfg.get("reverse_on_opposite", True):
+                return self.log(now, "opposite position open - skip")
+            for p in opposite:
+                self._exit(p, self.pricer(p.contract, bar["close"], now), "reversed on opposite signal", now)
+            if self.halted:
+                return
+        same = [p for p in self.positions if p.contract.kind == s.side]
+        if len(self.positions) >= self.cfg["max_open_positions"]:
+            return self.log(now, f"already {len(self.positions)} position(s) open - max reached, skip")
+        if same and any(p.open_risk > 0 for p in same):
+            return self.log(now, "existing trade in this direction is not risk-free yet - skip adding")
+        self._enter(s, bar["close"], now)
 
     def _enter(self, s: Setup, spot: float, now: dt.datetime):
         c = (self.chooser(spot, s.side, now.date()) if self.chooser else
@@ -339,109 +493,188 @@ class DayEngine:
             return
         prem = self.pricer(c, spot, now) * (1 + self.cfg["slippage_pct"] / 100)
         lots = lots_for(self.cfg["capital"], prem, c.lot, self.cfg)
+        # total-risk cap across ALL open positions
+        room = self.cfg["capital"] * self.cfg["max_open_risk_pct"] / 100 - self.group_totals()[1]
+        risk_per_lot = prem * self.cfg["stop_loss_pct"] / 100 * c.lot
+        lots = min(lots, math.floor(max(room, 0) / risk_per_lot)) if risk_per_lot > 0 else 0
         if lots < 1:
-            self.log(now, f"{c.symbol} premium {prem:.2f} x lot {c.lot} is too large for the risk budget - skip")
+            cur = MARKETS[getattr(c, "market", "IN")]["currency"]
+            per_trade = self.cfg["capital"] * self.cfg["risk_per_trade_pct"] / 100
+            if risk_per_lot > per_trade:
+                why = (f"1 lot risks {cur}{risk_per_lot:,.0f} (premium {prem:.2f} x {c.lot}, {self.cfg['stop_loss_pct']}% "
+                       f"stop), more than the {self.cfg['risk_per_trade_pct']}% limit {cur}{per_trade:,.0f} on "
+                       f"{cur}{self.cfg['capital']:,.0f} capital")
+            elif prem * c.lot > self.cfg["capital"] * self.cfg["max_premium_pct"] / 100:
+                why = f"1 lot costs {cur}{prem * c.lot:,.0f}, over the {self.cfg['max_premium_pct']}% premium limit"
+            else:
+                why = f"open-risk budget used up ({cur}{max(room, 0):,.0f} left, 1 lot needs {cur}{risk_per_lot:,.0f})"
+            self.log(now, f"{c.symbol}: {why} - skip")
             return
         fill, tid = self.executor.open(c, lots, prem, "; ".join(s.reasons))
-        self.pos = Position(c, lots, fill, round(fill * (1 - self.cfg["stop_loss_pct"] / 100), 2),
-                            round(fill * (1 + self.cfg["target_pct"] / 100), 2), now, peak=fill, trade_id=tid)
+        p = Position(c, lots, fill, round(fill * (1 - self.cfg["stop_loss_pct"] / 100), 2),
+                     round(fill * (1 + self.cfg["target_pct"] / 100), 2), now, peak=fill, trade_id=tid)
+        self.positions.append(p)
         self.trades += 1
-        self.log(now, f"BUY {lots} lot(s) {c.symbol} ({self.pos.qty} qty) @ {fill:.2f} | "
-                      f"SL {self.pos.stop:.2f} | target {self.pos.target:.2f} | max loss "
-                      f"₹{(fill - self.pos.stop) * self.pos.qty:,.0f}")
+        self.log(now, f"BUY {lots} lot(s) {c.symbol} ({p.qty} qty) @ {fill:.2f} | SL {p.stop:.2f} | "
+                      f"target {p.target:.2f} | risk {p.open_risk:,.0f} | open positions {len(self.positions)} | "
+                      f"total open risk {self.open_risk():,.0f}")
+        if self.trades >= self.cfg["max_trades_per_day"]:
+            self.halted = f"max {self.cfg['max_trades_per_day']} trades reached (open trades still managed)"
+            self.log(now, "NO MORE ENTRIES today: " + self.halted)
 
     # ---------------------------------------------------------------- per tick / intrabar
-    def on_prices(self, spot_worst: float, spot_best: float, spot_now: float, now: dt.datetime):
-        """Manage the open position. For replay, worst/best are the candle's extremes (stop is
-        assumed to hit first - pessimistic). Live: all three are the same live price."""
-        p = self.pos
-        if not p:
+    def on_prices(self, spot_low: float, spot_high: float, spot_now: float, now: dt.datetime):
+        """Manage every open position. Replay passes the candle's low/high (the stop is assumed to
+        hit first - pessimistic); live passes the same live price three times."""
+        if self.group and not self.halted and self.group_totals()[0] <= self._loss_limit():
+            self.halted = f"daily loss limit {self.cfg['daily_loss_pct']}% reached (all indices combined)"
+            self.log(now, "STOP for the day: " + self.halted)
+            for q in list(self.positions):
+                self._exit(q, self.pricer(q.contract, spot_now, now), "daily loss limit", now)
             return
-        worst = self.pricer(p.contract, spot_worst, now)
-        best = self.pricer(p.contract, spot_best, now)
-        if worst <= p.stop:
-            return self._exit(p.stop, "stop-loss" if p.stop < p.entry else "trailing stop", now)
-        if best >= p.target:
-            return self._exit(p.target, "target", now)
-        p.peak = max(p.peak, best)
-        gain = (p.peak - p.entry) / p.entry * 100
-        if gain >= self.cfg["trail_trigger_pct"]:
-            new_stop = round(max(p.entry, p.peak * (1 - self.cfg["trail_gap_pct"] / 100)), 2)
-            if new_stop > p.stop:          # both rounded, so an unchanged stop isn't re-announced
-                p.stop = new_stop
-                self.log(now, f"trailing stop raised to {p.stop:.2f} (peak {p.peak:.2f})")
-                getattr(self.executor, "move_stop", lambda *a: None)(p)
+        for p in list(self.positions):
+            ce = p.contract.kind == "CE"
+            worst = self.pricer(p.contract, spot_low if ce else spot_high, now)
+            best = self.pricer(p.contract, spot_high if ce else spot_low, now)
+            if worst <= p.stop:
+                self._exit(p, p.stop, "stop-loss" if p.stop < p.entry else "trailing stop", now)
+                continue
+            if best >= p.target:
+                self._exit(p, p.target, "target", now)
+                continue
+            stale = self.cfg.get("stale_exit_min")
+            if stale and now - p.entry_time >= dt.timedelta(minutes=stale) and p.stop < p.entry:
+                cur = self.pricer(p.contract, spot_now, now)
+                if (cur - p.entry) / p.entry * 100 < self.cfg.get("stale_min_gain_pct", 10):
+                    self._exit(p, cur, "time stop (no follow-through)", now)    # choppy day: get out early
+                    continue
+            p.peak = max(p.peak, best)
+            gain = (p.peak - p.entry) / p.entry * 100
+            if gain >= self.cfg["trail_trigger_pct"]:
+                new_stop = round(max(p.entry, p.peak * (1 - self.cfg["trail_gap_pct"] / 100)), 2)
+                if new_stop > p.stop:          # both rounded, so an unchanged stop isn't re-announced
+                    p.stop = new_stop
+                    self.log(now, f"{p.contract.symbol}: trailing stop raised to {p.stop:.2f} (peak {p.peak:.2f})")
+                    getattr(self.executor, "move_stop", lambda *a: None)(p)
 
-    def _exit(self, price: float, reason: str, now: dt.datetime):
+    def _exit(self, p: Position, price: float, reason: str, now: dt.datetime):
         """Sell through the executor, then book it."""
-        fill = self.executor.close(self.pos, price * (1 - self.cfg["slippage_pct"] / 100), reason)
-        self.record_exit(fill, reason, now)
+        fill = self.executor.close(p, price * (1 - self.cfg["slippage_pct"] / 100), reason)
+        self.record_exit(p, fill, reason, now)
 
-    def record_exit(self, fill: float, reason: str, now: dt.datetime):
+    def record_exit(self, p: Position, fill: float, reason: str, now: dt.datetime):
         """Book an exit that ALREADY happened (e.g. the broker's stop-loss order executed).
         Never sends an order - selling again would leave a naked short."""
-        p = self.pos
+        if p not in self.positions:
+            return
         pnl = (fill - p.entry) * p.qty
         self.pnl += pnl
         self.losses += pnl < 0
         self.last_exit = now
         self.results.append({"symbol": p.contract.symbol, "entry_time": p.entry_time, "exit_time": now,
                              "entry": p.entry, "exit": fill, "qty": p.qty, "pnl": pnl, "reason": reason,
-                             "risk": (p.entry - p.entry * (1 - self.cfg["stop_loss_pct"] / 100)) * p.qty})
-        self.log(now, f"SELL {p.contract.symbol} @ {fill:.2f} ({reason}) P&L ₹{pnl:,.0f} | day ₹{self.pnl:,.0f}")
-        self.pos = None
-        cap = self.cfg["capital"]
-        if self.trades >= self.cfg["max_trades_per_day"]:
-            self.halted = f"max {self.cfg['max_trades_per_day']} trades reached"
-        elif self.losses >= self.cfg["max_losses_per_day"]:
-            self.halted = f"{self.losses} losing trades - done for today"
-        elif self.pnl <= -cap * self.cfg["daily_loss_pct"] / 100:
-            self.halted = f"daily loss limit {self.cfg['daily_loss_pct']}% reached"
+                             "risk": p.entry * self.cfg["stop_loss_pct"] / 100 * p.qty})
+        self.positions.remove(p)
+        cur = MARKETS[getattr(p.contract, "market", "IN")]["currency"]
+        self.log(now, f"SELL {p.contract.symbol} @ {fill:.2f} ({reason}) P&L {cur}{pnl:,.0f} | "
+                      f"day {cur}{self.pnl:,.0f} | open positions {len(self.positions)}")
+        if self.halted:
+            return
+        if self.losses >= self.cfg["max_losses_per_day"]:
+            self.halted = f"{self.losses} losing trades - no more entries today"
+        elif self.group_totals()[0] <= self._loss_limit():
+            self.halted = (f"daily loss limit {self.cfg['daily_loss_pct']}% reached"
+                           + (" (all indices combined)" if self.group else ""))
+            for q in list(self.positions):       # protect the day: close everything else too
+                self._exit(q, self.pricer(q.contract, self.bars[-1]["close"], now), "daily loss limit", now)
         if self.halted:
             self.log(now, "STOP for the day: " + self.halted)
 
     # ---------------------------------------------------------------- end of day
     def end_of_day(self, spot: float, now: dt.datetime) -> bool:
-        """Returns True if a position is being held overnight."""
-        p = self.pos
-        if not p:
-            return False
-        px = self.pricer(p.contract, spot, now)
-        profit = (px - p.entry) / p.entry * 100
-        dte = (p.contract.expiry - now.date()).days
-        hold, why = should_hold_overnight(profit, dte, self.news, self.news_conf, self.macro,
-                                          p.contract.kind, self.cfg)
-        self.log(now, why)
-        if hold:
-            p.stop = max(p.stop, p.entry)
-            getattr(self.executor, "move_stop", lambda *a: None)(p)
-            return True
-        self._exit(px, "end-of-day square-off", now)
-        return False
+        """Square off every position, except those that pass the strict overnight rule.
+        Returns True if anything is held overnight."""
+        held = False
+        for p in list(self.positions):
+            px = self.pricer(p.contract, spot, now)
+            profit = (px - p.entry) / p.entry * 100
+            dte = (p.contract.expiry - now.date()).days
+            hold, why = should_hold_overnight(profit, dte, self.news, self.news_conf, self.macro,
+                                              p.contract.kind, self.cfg)
+            self.log(now, f"{p.contract.symbol}: {why}")
+            if hold:
+                p.stop = max(p.stop, p.entry)
+                getattr(self.executor, "move_stop", lambda *a: None)(p)
+                held = True
+            else:
+                self._exit(p, px, "end-of-day square-off", now)
+        return held
 
 
 # =============================================================================== data for replay/backtest
-def load_history(underlying: str, days: str = "60d"):
-    """5-min candles (exchange time) for the underlying + volume proxy + daily India VIX."""
+def proxy_volumes(underlying: str, period: str, tz) -> dict:
+    """5-min volume of the underlying's ETF proxy (an index has no volume), keyed by candle time.
+    Used by backtests AND the live runner, so the volume confirmation means the same thing in both."""
+    proxy = volume_symbol(underlying)
+    try:
+        import yfinance as yf
+        v = yf.Ticker(proxy).history(period=period, interval="5m")
+        return {ts.to_pydatetime().astimezone(tz): float(x) for ts, x in v["Volume"].items() if x}
+    except Exception:
+        return {}
+
+
+def hv_iv(closes: list[float], floor_pct: float) -> float:
+    """Implied-volatility proxy for a single stock, in %: its 20-day realised volatility x 1.1
+    (option IV usually sits a little above realised), never below the market's VIX.
+    A stock is far more volatile than an index, so pricing its options from the VIX would make
+    them look cheap and every backtest too good."""
+    rets = [math.log(b / a) for a, b in zip(closes[-21:], closes[-20:]) if a > 0 and b > 0]
+    if len(rets) < 10:
+        return floor_pct
+    mu = sum(rets) / len(rets)
+    hv = math.sqrt(sum((r - mu) ** 2 for r in rets) / (len(rets) - 1)) * math.sqrt(252) * 100
+    return max(floor_pct, hv * 1.1)
+
+
+def stock_iv_series(underlying: str, vix: dict) -> dict:
+    """{date: IV proxy %} for a single stock, from its own daily closes (no look-ahead: day d uses
+    closes before d)."""
     import yfinance as yf
-    df = yf.Ticker(UNDERLYING_YAHOO.get(underlying, underlying)).history(period=days, interval="5m")
+    try:
+        d = yf.Ticker(yahoo_symbol(underlying)).history(period="1y", interval="1d")["Close"]
+    except Exception:
+        return vix
+    days = [ts.date() for ts in d.index]
+    closes = [float(x) for x in d]
+    out = {}
+    for i, day in enumerate(days):
+        floor = vix.get(day) or (max(vix.values()) if vix else 20.0)
+        out[day] = hv_iv(closes[:i], floor)
+    return out
+
+
+def load_history(underlying: str, days: str = "60d"):
+    """5-min candles (exchange time) for the underlying + volume proxy + daily volatility index."""
+    import yfinance as yf
+    prof = MARKETS[market_for(underlying)]
+    tz = prof["tz"]
+    df = yf.Ticker(yahoo_symbol(underlying)).history(period=days, interval="5m")
     df = df.dropna(subset=["Open", "High", "Low", "Close"])
-    bars = [{"time": ts.to_pydatetime().astimezone(IST), "open": float(r.Open), "high": float(r.High),
+    bars = [{"time": ts.to_pydatetime().astimezone(tz), "open": float(r.Open), "high": float(r.High),
              "low": float(r.Low), "close": float(r.Close)} for ts, r in df.iterrows()]
-    vols = {}
-    proxy = VOLUME_PROXY.get(underlying)
-    if proxy:
-        try:
-            v = yf.Ticker(proxy).history(period=days, interval="5m")
-            vols = {ts.to_pydatetime().astimezone(IST): float(x) for ts, x in v["Volume"].items() if x}
-        except Exception:
-            pass
+    if volume_symbol(underlying) == yahoo_symbol(underlying):
+        vols = {ts.to_pydatetime().astimezone(tz): float(x) for ts, x in df["Volume"].items() if x}
+    else:
+        vols = proxy_volumes(underlying, days, tz)
     vix = {}
     try:
-        vd = yf.Ticker("^INDIAVIX").history(period="1y", interval="1d")
+        vd = yf.Ticker(prof["vix"]).history(period="1y", interval="1d")
         vix = {ts.date(): float(x) for ts, x in vd["Close"].items()}
     except Exception:
         pass
+    if underlying.upper() not in INDEX_LIKE:
+        vix = stock_iv_series(underlying, vix)
     return bars, vols, vix
 
 
@@ -484,15 +717,14 @@ def replay_day(day: dt.date, bars: list[dict], vols: dict, vix: dict, master: li
     sq = hm(cfg["square_off"])
     for b in [b for b in bars if b["time"].date() == day]:
         close_t = b["time"] + dt.timedelta(minutes=5)
-        if eng.pos:
-            ce = eng.pos.contract.kind == "CE"
-            eng.on_prices(b["low"] if ce else b["high"], b["high"] if ce else b["low"], b["close"], close_t)
+        if eng.positions:
+            eng.on_prices(b["low"], b["high"], b["close"], close_t)
         if close_t.time() >= sq:
             eng.end_of_day(b["close"], close_t)
             break
         eng.on_bar_close(b)
     else:
-        if eng.pos:
+        if eng.positions:
             eng.end_of_day(eng.bars[-1]["close"], eng.bars[-1]["time"] + dt.timedelta(minutes=5))
     return eng
 

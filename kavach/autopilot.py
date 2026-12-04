@@ -15,17 +15,37 @@ import json
 import time
 
 from . import journal, safety
-from .autotrader import (DEFAULTS, IST, UNDERLYING_YAHOO, Contract, DayEngine, PaperExecutor, backtest,
-                         hm, load_history, model_premium)
+from .autotrader import (IST, INDEX_LIKE, MARKETS, Contract, hv_iv, yahoo_symbol, DayEngine, PaperExecutor, backtest,
+                         contract_rules, defaults_for, hm, load_history, proxy_volumes, market_for, model_premium,
+                         synthetic_contract)
 from .config import live_trading_allowed, settings
 from .notify import notify
 
-OPEN, CLOSE = dt.time(9, 15), dt.time(15, 30)
 STATE_KEY = "autopilot_overnight"
 
 
-def autopilot_cfg() -> dict:
-    return {**DEFAULTS, **(settings().get("autotrader") or {})}
+def autopilot_cfg(underlying: str | None = None) -> dict:
+    """Market defaults, then config.yaml: `autotrader:` (India) or `autotrader_us:` (US)."""
+    india = settings().get("autotrader") or {}
+    und = (underlying or india.get("underlying") or "NIFTY").upper()
+    overlay = india if market_for(und) == "IN" else (settings().get("autotrader_us") or {})
+    base = defaults_for(und)
+    from .autotrader import PROFILES
+    if und not in PROFILES:          # stocks use the stock profile (the settings they are tested with)
+        from .universe import STOCK_PROFILE, qualified
+        base = {**base, **STOCK_PROFILE}
+        if und in qualified(market_for(und)):
+            base.update({"no_edge": False,
+                         "verdict": "passed the weekly universe test (edge, recent days and 3x slippage all positive)"})
+        else:
+            base.update({"no_edge": True,
+                         "verdict": "has not passed the weekly universe test - PAPER only until it does"})
+    return {**base, **{k: v for k, v in overlay.items() if k not in ("underlying", "underlyings")},
+            "underlying": und}
+
+
+def live_wanted(cfg: dict, force_paper: bool = False) -> bool:
+    return bool(not force_paper and cfg.get("live") and settings()["mode"] == "live" and live_trading_allowed())
 
 
 def keep_awake(on: bool) -> None:
@@ -49,7 +69,13 @@ class AngelExecutor:
         self.api = AngelSession.api()
         self.cfg = cfg
         self.product = "CARRYFORWARD" if cfg["allow_overnight"] else "INTRADAY"  # INTRADAY: broker also squares off
-        self.sl_order: str | None = None
+        self.sl_orders: dict = {}      # trade_id -> broker stop-loss order id (one per position)
+
+    def sl_ref(self, trade_id):
+        return self.sl_orders.get(trade_id)
+
+    def restore_sl(self, trade_id, ref) -> None:
+        self.sl_orders[trade_id] = ref
 
     def ltp(self, c: Contract) -> float:
         from .angelone import _call
@@ -104,20 +130,22 @@ class AngelExecutor:
             _call(self.api.cancelOrder, oid, "NORMAL")
             raise RuntimeError("entry not filled within 45 s - cancelled, nothing bought")
         stop = round(fill * (1 - self.cfg["stop_loss_pct"] / 100), 1)
-        self.sl_order = self._order(c, "SELL", qty, round(stop * 0.95, 1), variety="STOPLOSS",
-                                    ordertype="STOPLOSS_LIMIT", trigger=stop)
+        sl = self._order(c, "SELL", qty, round(stop * 0.95, 1), variety="STOPLOSS",
+                         ordertype="STOPLOSS_LIMIT", trigger=stop)
         tid = journal.log_trade("live", c.symbol, "buy", qty, "option_intraday",
                                 {"contract": c.__dict__, "entry": fill, "reason": reason,
-                                 "sl_order": self.sl_order}, "submitted", oid)
+                                 "sl_order": sl}, "submitted", oid)
+        self.sl_orders[tid] = sl
         return fill, tid
 
     def poll(self, p) -> float | None:
         """If the broker's stop-loss already executed, return its fill price."""
-        if not self.sl_order:
+        sl = self.sl_orders.get(p.trade_id)
+        if not sl:
             return None
-        o = self._status(self.sl_order)
+        o = self._status(sl)
         if str(o.get("status", "")).lower() == "complete":
-            self.sl_order = None
+            self.sl_orders.pop(p.trade_id, None)
             fill = float(o.get("averageprice") or p.stop)
             if p.trade_id:
                 journal.update_detail(p.trade_id, {"contract": p.contract.__dict__, "entry": p.entry,
@@ -128,9 +156,10 @@ class AngelExecutor:
 
     def move_stop(self, p) -> None:
         from .angelone import _call
-        if not self.sl_order:
+        sl = self.sl_orders.get(p.trade_id)
+        if not sl:
             return
-        _call(self.api.modifyOrder, {"variety": "STOPLOSS", "orderid": self.sl_order, "ordertype": "STOPLOSS_LIMIT",
+        _call(self.api.modifyOrder, {"variety": "STOPLOSS", "orderid": sl, "ordertype": "STOPLOSS_LIMIT",
                                      "producttype": self.product, "duration": "DAY",
                                      "price": f"{p.stop * 0.95:.1f}", "triggerprice": f"{p.stop:.1f}",
                                      "quantity": str(p.qty), "tradingsymbol": p.contract.symbol,
@@ -138,11 +167,9 @@ class AngelExecutor:
 
     def close(self, p, price, reason):
         from .angelone import _call
-        if self.sl_order:
-            try:
-                _call(self.api.cancelOrder, self.sl_order, "STOPLOSS")
-            finally:
-                self.sl_order = None
+        sl = self.sl_orders.pop(p.trade_id, None)
+        if sl:
+            _call(self.api.cancelOrder, sl, "STOPLOSS")
         oid = self._order(p.contract, "SELL", p.qty, round(min(self.ltp(p.contract), price) * 0.99, 1))
         fill = self._wait_fill(oid) or price
         if p.trade_id:
@@ -171,72 +198,221 @@ def edge_ok(cfg: dict, master) -> tuple[bool, str]:
 
 
 # ------------------------------------------------------------------------------- the session
-def run_session(force_paper: bool = False) -> None:
+def group_members(market: str = "IN") -> list[str]:
+    """Underlyings trading side by side today: the auto-picker's choice, else config
+    `autotrader.underlyings` (India)."""
+    picked = journal.state_get(f"autopilot_group:{market}:{dt.datetime.now(MARKETS[market]['tz']).date().isoformat()}")
+    if picked:
+        return list(picked)
+    if market != "IN":
+        return []
+    a = settings().get("autotrader") or {}
+    return [u.upper() for u in (a.get("underlyings") or [a.get("underlying") or "NIFTY"])]
+
+
+def shared_group(members: list[str], und: str, day: dt.date):
+    """Each index's session writes only its own key (no write races) and reads everyone's."""
+    def group(own: dict) -> list[dict]:
+        journal.state_set(f"autopilot_live:{day.isoformat()}:{und}", own)
+        return [journal.state_get(f"autopilot_live:{day.isoformat()}:{m}") or {"pnl": 0, "open_risk": 0}
+                for m in members]
+    return group
+
+
+def run_group(force_paper: bool = False) -> None:
+    """`kavach autotrade` with several underlyings: one session per index, side by side."""
+    import subprocess
+    import sys
+    from .config import DATA_DIR
+    members = group_members("IN")
+    day = dt.datetime.now(IST).date().isoformat()
+    (DATA_DIR / "sessions").mkdir(parents=True, exist_ok=True)
+    procs = []
+    for u in members:
+        log = DATA_DIR / "sessions" / f"IN-{u}-{day}.log"
+        cmd = [sys.executable, "-m", "kavach", "autotrade", "--underlying", u] + (["--paper"] if force_paper else [])
+        f = open(log, "a", encoding="utf-8")
+        procs.append((u, subprocess.Popen(cmd, stdout=f, stderr=subprocess.STDOUT,
+                                          env={**__import__("os").environ, "PYTHONIOENCODING": "utf-8"}), f, log))
+        print(f"{u}: started - log {log}")
+    print("Both sessions run until the close. Watch them in `kavach dashboard`.")
+    for u, p, f, log in procs:
+        p.wait()
+        f.close()
+        print(f"{u}: finished (exit {p.returncode})")
+
+
+def session_events_path(market: str, und: str, day: dt.date):
+    from .config import DATA_DIR
+    d = DATA_DIR / "sessions"
+    d.mkdir(parents=True, exist_ok=True)
+    return d / f"{market}-{und}-{day.isoformat()}.events.jsonl"
+
+
+def heartbeat(events_path) -> None:
+    """Proof of life for the dashboard: touched every loop (about every 20 s)."""
+    try:
+        events_path.with_suffix(".alive").write_text(str(time.time()), encoding="utf-8")
+    except OSError:
+        pass
+
+
+def session_status(market: str, und: str, day: dt.date, now: float | None = None) -> str:
+    """not started / running / day done / stopped (no heartbeat for 2 minutes, day not finished)."""
+    ev = read_events(market, und, day)
+    if not ev:
+        return "not started"
+    if any(e["msg"].startswith(f"{und}:") and "day P&L" in e["msg"] for e in ev):
+        return "day done"
+    alive = session_events_path(market, und, day).with_suffix(".alive")
+    try:
+        last = float(alive.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        last = ev[-1]["t"]
+    return "running" if (now or time.time()) - last < 120 else "stopped"
+
+
+def read_events(market: str, und: str, day: dt.date) -> list[dict]:
+    """Decisions logged by today's session, each tagged buy / sell / signal / skip / info."""
+    p = session_events_path(market, und, day)
+    out = []
+    if not p.exists():
+        return out
+    for line in p.read_text(encoding="utf-8").splitlines():
+        try:
+            e = json.loads(line)
+        except ValueError:
+            continue
+        m = e.get("msg", "")
+        e["kind"] = ("buy" if m.startswith("BUY ") else "sell" if m.startswith("SELL ") else
+                     "signal" if m.startswith("SIGNAL ") else
+                     "skip" if m.startswith("no trade") or " skip" in m else "info")
+        out.append(e)
+    return out
+
+
+def run_session(force_paper: bool = False, underlying: str | None = None) -> None:
     import yfinance as yf
     from .angelone import scrip_master
     from .data import get_news, live_price
     from .llm import news_sentiment
     from .markets import global_context
 
-    cfg = autopilot_cfg()
+    cfg = autopilot_cfg(underlying)
     und = cfg["underlying"]
-    live = (not force_paper and cfg.get("live") and settings()["mode"] == "live" and live_trading_allowed())
-    say = lambda t, m: print(f"[{t.astimezone(IST):%H:%M:%S}] {m}", flush=True)
-    now = dt.datetime.now(IST)
+    market = market_for(und)
+    prof = MARKETS[market]
+    TZ, OPEN, CLOSE = prof["tz"], hm(prof["open"]), hm(prof["close"])
+    cur = prof["currency"]
+    live = live_wanted(cfg, force_paper)
+    if cfg.get("no_edge"):
+        print(f"WARNING: {und}: {cfg.get('verdict')}. Running on PAPER only.")
+        live = False
+    use_ibkr = market == "US" and cfg.get("broker") == "ibkr"
+    if live and market == "US" and not use_ibkr:
+        print("US live options run through Interactive Brokers: set autotrader_us.broker: ibkr. Running paper.")
+        live = False
+    ibkr_paper = use_ibkr and not live and bool(cfg.get("use_ibkr_paper"))
+    events = session_events_path(market, und, dt.datetime.now(TZ).date())
+
+    def say(t, m):
+        print(f"[{t.astimezone(TZ):%H:%M:%S}] {m}", flush=True)
+        try:                                   # for the dashboard's live Autopilot panel; never breaks trading
+            with open(events, "a", encoding="utf-8") as f:
+                f.write(json.dumps({"t": int(t.timestamp()), "msg": m}) + "\n")
+        except OSError:
+            pass
+    now = dt.datetime.now(TZ)
     if now.weekday() >= 5 or now.time() >= CLOSE:
-        print("Indian market is closed today / for the day. Try:  kavach autotrade --replay YYYY-MM-DD")
+        print(f"{'US' if market == 'US' else 'Indian'} market is closed for the day. "
+              f"Try:  kavach autotrade --replay YYYY-MM-DD")
         return
-    master = scrip_master()
+    master = scrip_master() if market == "IN" else []
     if live:
         ok, msg = edge_ok(cfg, master)
         say(now, ("EDGE OK - " if ok else "NO PROVEN EDGE - ") + msg)
         if cfg.get("require_edge_for_live", True) and not ok:
             notify("AUTOPILOT: switched to PAPER", f"Live trading refused - {msg}")
             live = False
-    mode = "LIVE (Angel One - REAL MONEY)" if live else "PAPER (simulated, live prices)"
+    from .universe import account_capital
+    balance, balance_src = account_capital(market, live or ibkr_paper, cfg)
+    cfg = {**cfg, "capital": balance}          # size every trade from the account as it is TODAY
+    say(now, f"account: {cur}{balance:,.0f} ({balance_src}) - risk per trade "
+             f"{cur}{balance * cfg['risk_per_trade_pct'] / 100:,.0f}, daily loss limit "
+             f"{cur}{balance * cfg['daily_loss_pct'] / 100:,.0f}")
+    mode = (("LIVE (Interactive Brokers - REAL MONEY)" if use_ibkr else "LIVE (Angel One - REAL MONEY)") if live
+            else "IBKR PAPER ACCOUNT (real IBKR order handling, no money)" if ibkr_paper
+            else "PAPER (simulated, live prices)")
     keep_awake(True)
-    notify("AUTOPILOT STARTED", f"{und} options · {mode} · capital ₹{cfg['capital']:,.0f}")
+    notify("AUTOPILOT STARTED", f"{und} options · {mode} · capital {cur}{cfg['capital']:,.0f}")
 
     # world markets + news: bias/veto, refreshed hourly (cached, few tokens)
-    macro = global_context("IN")["score"]
+    macro = global_context(market)["score"]
     news = news_sentiment(und, get_news(und))
     iv_holder = {"iv": 0.15, "t": 0.0}
+    stock_closes = []
+    if und not in INDEX_LIKE:                  # single stock: its own volatility, not the index VIX
+        try:
+            stock_closes = [float(x) for x in yf.Ticker(yahoo_symbol(und)).history(period="3mo")["Close"]]
+        except Exception:
+            pass
 
     def iv_now():
         if time.time() - iv_holder["t"] > 300:
             try:
-                iv_holder["iv"] = float(yf.Ticker("^INDIAVIX").fast_info["last_price"]) / 100
+                v = float(yf.Ticker(prof["vix"]).fast_info["last_price"])
+                iv_holder["iv"] = (hv_iv(stock_closes, v) if stock_closes else v) / 100
                 iv_holder["t"] = time.time()
             except Exception:
                 pass
         return iv_holder["iv"]
 
-    executor = AngelExecutor(cfg) if live else JournalPaperExecutor()
-    pricer = (lambda c, s, t: executor.ltp(c)) if live else (lambda c, s, t: model_premium(c, s, t, iv_now(), cfg["risk_free"]))
-    eng = DayEngine(cfg, master, pricer, executor, say, macro=macro, news=news.get("score", 0),
-                    news_conf=news.get("confidence", 0))
+    if use_ibkr and (live or ibkr_paper):
+        from .ibkr_exec import IBKRExecutor
+        executor = IBKRExecutor(cfg)
+    else:
+        executor = AngelExecutor(cfg) if live else JournalPaperExecutor()
+    pricer = (lambda c, s, t: executor.ltp(c)) if (live or ibkr_paper) else (lambda c, s, t: model_premium(c, s, t, iv_now(), cfg["risk_free"]))
+    chooser = None
+    if market == "US":       # US contracts are built from the exchange's rules (daily expiries, $1 strikes)
+        rules = contract_rules([], und)
+        chooser = lambda spot, kind, d: synthetic_contract(rules, und, spot, kind, d,
+                                                           cfg["min_days_to_expiry"], cfg["strike_offset"])
+    eng = DayEngine(cfg, master, pricer, executor, say, chooser=chooser, macro=macro,
+                    news=news.get("score", 0), news_conf=news.get("confidence", 0))
+    members = group_members(market)
+    if und in members and len(members) > 1:
+        eng.group = shared_group(members, und, dt.datetime.now(TZ).date())
+        say(now, f"trading together with {', '.join(m for m in members if m != und)}: ONE shared daily loss "
+                 f"limit ({cfg['daily_loss_pct']}%) and open-risk cap ({cfg['max_open_risk_pct']}%) across all")
     say(now, f"{mode} | world markets {macro:+.2f} | news {eng.news:+.2f} ({news.get('source')})")
+    say(now, f"{und} research verdict: {cfg.get('verdict', '-')}")
 
     # resume a position held overnight
-    held = journal.state_get(STATE_KEY)
-    if held:
-        c = Contract(**{**held["contract"], "expiry": dt.date.fromisoformat(held["contract"]["expiry"])})
-        from .autotrader import Position
-        eng.pos = Position(c, held["lots"], held["entry"], held["stop"], held["target"],
-                           dt.datetime.fromisoformat(held["entry_time"]), held["entry"], held.get("trade_id"))
-        journal.state_set(STATE_KEY, None)
-        say(now, f"resumed overnight position {c.symbol} - stop {eng.pos.stop}, target {eng.pos.target}")
+    state_key = f"{STATE_KEY}:{und}"
+    from .autotrader import Position
+    for h in journal.state_get(state_key) or []:
+        c = Contract(**{**h["contract"], "expiry": dt.date.fromisoformat(h["contract"]["expiry"])})
+        p = Position(c, h["lots"], h["entry"], h["stop"], h["target"],
+                     dt.datetime.fromisoformat(h["entry_time"]), h["entry"], h.get("trade_id"))
+        eng.positions.append(p)
+        if h.get("sl_order") and hasattr(executor, "restore_sl"):
+            executor.restore_sl(p.trade_id, h["sl_order"])
+        say(now, f"resumed overnight position {c.symbol} - stop {p.stop}, target {p.target}")
+    journal.state_set(state_key, None)
 
     # warm-up with the previous sessions' candles
-    hist = yf.Ticker(UNDERLYING_YAHOO.get(und, und)).history(period="5d", interval="5m").dropna()
-    to_bar = lambda ts, r: {"time": ts.to_pydatetime().astimezone(IST), "open": float(r.Open),
+    hist = yf.Ticker(yahoo_symbol(und)).history(period="5d", interval="5m").dropna()
+    to_bar = lambda ts, r: {"time": ts.to_pydatetime().astimezone(TZ), "open": float(r.Open),
                             "high": float(r.High), "low": float(r.Low), "close": float(r.Close)}
     eng.bars = [to_bar(ts, r) for ts, r in hist.iterrows() if ts.date() < now.date()][-30:]
+    eng.vols = proxy_volumes(und, "5d", TZ)       # same volume source as the backtests
     seen = set()
+    started = dt.datetime.now(TZ)
     fails, last_news = 0, time.time()
     sq = hm(cfg["square_off"])
     while True:
-        now = dt.datetime.now(IST)
+        now = dt.datetime.now(TZ)
         if now.time() < OPEN:
             time.sleep(20)
             continue
@@ -244,23 +420,34 @@ def run_session(force_paper: bool = False) -> None:
             if journal.state_get("halted"):
                 say(now, "SAFETY HALT active - Autopilot will not trade. Run: kavach resume")
                 break
-            df = yf.Ticker(UNDERLYING_YAHOO.get(und, und)).history(period="1d", interval="5m").dropna()
+            df = yf.Ticker(yahoo_symbol(und)).history(period="1d", interval="5m").dropna()
+            fresh = [to_bar(ts, r) for ts, r in df.iterrows()]
+            if any(b["time"] not in seen and b["time"].date() == now.date()
+                   and b["time"] + dt.timedelta(minutes=5) <= now for b in fresh):
+                eng.vols.update(proxy_volumes(und, "1d", TZ))   # refresh only when a new candle closed
             for ts, r in df.iterrows():
                 b = to_bar(ts, r)
+                if b["time"].date() != now.date():
+                    continue          # before the open, Yahoo's "1d" still returns yesterday's candles
                 if b["time"] in seen or b["time"] + dt.timedelta(minutes=5) > now:
                     continue          # skip the candle that is still forming
                 seen.add(b["time"])
+                if b["time"] + dt.timedelta(minutes=5) <= started:
+                    eng.bars.append(b)    # closed before we started: context only, never a stale trade
+                    continue
                 eng.on_bar_close(b)
             spot = live_price(und)
-            if eng.pos and hasattr(executor, "poll"):
-                broker_fill = executor.poll(eng.pos)
-                if broker_fill:          # the broker already sold it: book only, never sell again
-                    eng.record_exit(broker_fill, "stop-loss executed at broker", now)
+            if hasattr(executor, "poll"):
+                for p in list(eng.positions):
+                    broker_fill = executor.poll(p)
+                    if broker_fill:      # the broker already sold it: book only, never sell again
+                        eng.record_exit(p, broker_fill, "stop-loss executed at broker", now)
             eng.on_prices(spot, spot, spot, now)
             if time.time() - last_news > 3600:
                 n = news_sentiment(und, get_news(und))
                 eng.news, eng.news_conf, last_news = n.get("score", 0), n.get("confidence", 0), time.time()
             fails = 0
+            heartbeat(events)
         except Exception as e:
             fails += 1
             say(now, f"data/broker problem ({fails}): {str(e)[:120]}")
@@ -269,17 +456,17 @@ def run_session(force_paper: bool = False) -> None:
                        f"{e}\n" + ("Your position is still protected by the stop-loss at Angel One." if live
                                    else "Paper mode - nothing at risk."))
         if now.time() >= sq:
-            held_over = eng.end_of_day(live_price(und), now)
-            if held_over and eng.pos:
-                p = eng.pos
-                journal.state_set(STATE_KEY, {"contract": {**p.contract.__dict__, "expiry": p.contract.expiry.isoformat()},
-                                              "lots": p.lots, "entry": p.entry, "stop": p.stop, "target": p.target,
-                                              "entry_time": p.entry_time.isoformat(), "trade_id": p.trade_id})
+            if eng.end_of_day(live_price(und), now) and eng.positions:
+                journal.state_set(state_key, [
+                    {"contract": {**p.contract.__dict__, "expiry": p.contract.expiry.isoformat()},
+                     "lots": p.lots, "entry": p.entry, "stop": p.stop, "target": p.target,
+                     "entry_time": p.entry_time.isoformat(), "trade_id": p.trade_id,
+                     "sl_order": getattr(executor, "sl_ref", lambda t: None)(p.trade_id)} for p in eng.positions])
             break
         time.sleep(20)
     keep_awake(False)
-    summary = (f"{eng.trades} trade(s), day P&L ₹{eng.pnl:,.0f}"
+    summary = (f"{und}: {eng.trades} trade(s), day P&L {cur}{eng.pnl:,.0f}"
                + (f" · stopped early: {eng.halted}" if eng.halted else "")
-               + (" · 1 position held overnight" if journal.state_get(STATE_KEY) else ""))
+               + (f" · {len(eng.positions)} position(s) held overnight" if eng.positions else ""))
     notify("AUTOPILOT DAY DONE", summary)
-    say(dt.datetime.now(IST), summary)
+    say(dt.datetime.now(TZ), summary)

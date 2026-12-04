@@ -103,13 +103,21 @@ safety:                          # protects your broker account from being flagg
 # Trades options on ONE underlying all day by itself: entry, stop-loss, target, trailing stop,
 # square-off before the close. Option BUYING only (max loss = premium paid).
 autotrader:
-  underlying: NIFTY              # NIFTY (weekly expiry) or BANKNIFTY (monthly)
+  underlying: NIFTY              # default for --replay / --backtest / --walkforward
+  underlyings: [NIFTY, BANKNIFTY]  # traded side by side by `kavach autotrade`, sharing ONE daily loss
+                                   # limit and open-risk cap. BANKNIFTY stays paper-only until it proves an edge.
   live: false                    # real money also needs mode: live + CONFIRM_LIVE=yes + a proven edge
-  capital: 500000                # rupees the Autopilot may use
+  capital: 500000                # paper starting balance; live reads Angel One's available cash each session
+  # max_capital: 300000          # never size from more than this, even if the account holds more
   risk_per_trade_pct: 1.0        # losing the stop-loss costs at most this % of capital
   max_premium_pct: 20.0          # never spend more than this % of capital on one trade
-  max_trades_per_day: 3
-  max_losses_per_day: 2          # stop for the day after 2 losing trades
+  # Per-market defaults come from research (NIFTY: 2 positions + pullback re-entries).
+  # Override here only if you know why:
+  # max_open_positions: 2        # positions open at once
+  # max_open_risk_pct: 2.0       # total risk across all open positions
+  # triggers: [orb, pullback]    # entry setups: orb, pullback, swing
+  max_trades_per_day: 6
+  max_losses_per_day: 3          # no new entries after 3 losing trades
   daily_loss_pct: 2.0            # or after losing 2% of capital
   opening_range_min: 30          # watch the first 30 minutes before trading
   entry_end: "14:30"             # no new trades after this time
@@ -119,6 +127,25 @@ autotrader:
   target_pct: 50                 # take profit at +50%
   allow_overnight: true          # only with profit + strong aligned news + world markets
   require_edge_for_live: true    # live trading refused unless the backtest shows an edge
+  # Research (Dec 2026, ~60 days): NIFTY robust edge · BANKNIFTY NO edge (paper only)
+
+# US Autopilot (paper for now):  kavach autotrade --underlying QQQ   (or SPY)
+# Research: QQQ edge · SPY edge only with its own built-in settings. Note: at 1% risk a
+# $10,000 account can only afford next-day options; 2+ day options need a bigger account.
+autotrader_us:
+  broker: ibkr                   # US/Canada options go through Interactive Brokers (official API)
+  use_ibkr_paper: false          # true = trade the IBKR PAPER account (real IBKR orders, no money). Needs
+                                 # TWS or IB Gateway running, logged in to PAPER, API enabled, port 7497
+  live: false                    # real money also needs mode: live + CONFIRM_LIVE=yes + a proven edge
+  capital: 10000                 # paper starting balance (live: read from the broker each session)
+  risk_per_trade_pct: 1.0
+  # max_capital: 25000           # never size from more than this, even if the account holds more
+
+# Auto-pick (`kavach autotrade --auto`): trade today's movers from the tested universe
+auto:
+  max_underlyings: 2             # how many names per market at once (they share one daily loss limit)
+  universe: all                  # all = every F&O stock + indices (India) and ~50 US/Canadian names.
+                                 # Names without a tested edge trade on PAPER only. tested = edge names only.
 
 llm:
   enabled: true

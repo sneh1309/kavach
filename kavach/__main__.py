@@ -13,7 +13,14 @@
   kavach backtest SYMBOL [long|short]  how the signal did on past years
   kavach edge [SYMBOL] [--refresh]     which symbols have a proven edge (the edge gate)
   kavach serve               TradingView webhook receiver
-  kavach autotrade [--paper]           AUTOPILOT: trades NIFTY options all day by itself, stops at close
+  kavach autotrade [--paper]           AUTOPILOT: trades index options all day (every index in
+                                       autotrader.underlyings, side by side), stops at close
+  kavach autotrade --auto [--market IN|US|ALL]  AUTO-PICK: reads your balance, picks today's movers
+                                       from the tested universe, trades them side by side
+  kavach universe [IN|US] [--refresh]  which stocks/indices have a tested edge (weekly)
+  kavach autotrade --pick-backtest --market IN   does picking movers beat trading blindly? (honest check)
+  kavach lab [IN|US] [--day YYYY-MM-DD]  after the close: replay the day for every tradable name (paper)
+  kavach lab --week                    roll up the last 7 lab days (picker vs average, calls vs puts)
   kavach autotrade --replay YYYY-MM-DD replay a past day candle by candle with the full decision log
   kavach autotrade --backtest          replay ~60 days and report win rate, R, worst day, drawdown
   kavach autotrade --walkforward       tune on older days, judge on unseen recent days (honest check)
@@ -208,7 +215,7 @@ def cmd_menu():
 def main(argv: list[str]) -> None:
     if not argv or argv[0] == "menu":
         return cmd_menu()
-    if argv[0] in ("-h", "--help", "help"):
+    if argv[0] in ("-h", "--help", "help") or "--help" in argv or "-h" in argv:   # help never runs a command
         print(__doc__)
         return
     cmd, args = argv[0], argv[1:]
@@ -276,7 +283,8 @@ def main(argv: list[str]) -> None:
         cmd_edge(syms, "--refresh" in args)
     elif cmd == "autotrade":
         from .autopilot import autopilot_cfg, run_session
-        acfg = autopilot_cfg()
+        und = args[args.index("--underlying") + 1].upper() if "--underlying" in args else None
+        acfg = autopilot_cfg(und)
         if "--replay" in args or "--backtest" in args or "--walkforward" in args:
             import datetime as dt
             from .angelone import scrip_master
@@ -292,8 +300,42 @@ def main(argv: list[str]) -> None:
             else:
                 print("Walk-forward: choosing settings on older days, testing on unseen recent days...\n")
                 print(json.dumps(walk_forward(acfg, master, hist), indent=2, default=str))
+        elif "--auto" in args:
+            from .universe import run_auto
+            mk = args[args.index("--market") + 1].upper() if "--market" in args else "ALL"
+            if mk == "ALL":                       # one picker per market, each waits for its own open
+                import subprocess
+                import sys
+                ps = [subprocess.Popen([sys.executable, "-m", "kavach", "autotrade", "--auto", "--market", m]
+                                       + (["--paper"] if "--paper" in args else [])) for m in ("IN", "US")]
+                for p in ps:
+                    p.wait()
+            else:
+                run_auto(mk, force_paper="--paper" in args)
+        elif "--pick-backtest" in args:
+            from .universe import picker_backtest
+            picker_backtest(args[args.index("--market") + 1].upper() if "--market" in args else "IN")
         else:
-            run_session(force_paper="--paper" in args)
+            from .autopilot import group_members, run_group
+            if und is None and len(group_members("IN")) > 1:
+                run_group(force_paper="--paper" in args)       # NIFTY + BANKNIFTY side by side
+            else:
+                run_session(force_paper="--paper" in args, underlying=und)
+    elif cmd == "lab":
+        from .lab import run_lab, week_report
+        if "--week" in args:
+            print(week_report())
+        else:
+            import datetime as dt
+            day = dt.date.fromisoformat(args[args.index("--day") + 1]) if "--day" in args else None
+            for m in [a.upper() for a in args if a.upper() in ("IN", "US")] or ["IN", "US"]:
+                run_lab(m, day)
+    elif cmd == "universe":
+        from .universe import scan_universe
+        mk = next((a.upper() for a in args if a.upper() in ("IN", "US")), None)
+        for m in ([mk] if mk else ["IN", "US"]):
+            print(f"Tested universe for {m} (~60 days each; cached a week, --refresh to redo):")
+            scan_universe(m, refresh="--refresh" in args)
     elif cmd == "dashboard":
         import uvicorn
         print("Kavach Live: open http://127.0.0.1:8788 in your browser (Ctrl+C to stop)")

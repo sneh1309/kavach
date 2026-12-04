@@ -11,6 +11,7 @@ Key facts:
 - Global model: lag-1 correlation of drivers (e.g. S&P 500 -> NIFTY next day) with a significance filter; VIX/India VIX regime scales size to 1.0/0.6/0.3/0.
 
 ## Autopilot
+- [Auto-pick](auto-pick.md): reads the account balance each session (Angel One cash / US broker equity / paper account), weekly edge-tested universe (India: NIFTY, SBIN, BAJFINANCE; US: SPY, QQQ, NVDA, AMD), affordability at 1% risk, ranks by today's movement per market (India: movers, US: calmest - tested), trades top 2 with a shared loss limit; what can be automated per country (Wealthsimple/Questrade cannot)
 - [Autopilot](autopilot.md): hands-free intraday NIFTY options (opening-range breakout + trend + momentum + patterns + volume + world markets + news), SL 25%/target 50%/trailing, 15:15 square-off, strict overnight-hold rule, broker-side stop-loss, 60-day backtest and walk-forward results, research library stack
 
 ## Getting started

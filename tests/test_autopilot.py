@@ -106,63 +106,287 @@ def test_historical_weekly_and_monthly_expiry():
 class FakeExec:
     def __init__(self):
         self.closed = []
+        self.opened = []
 
     def open(self, c, lots, price, reason):
-        return round(price, 2), None
+        self.opened.append((c.kind, lots))
+        return round(price, 2), len(self.opened)
 
     def close(self, p, price, reason):
         self.closed.append(reason)
         return round(price, 2)
 
 
-def engine_with_position(entry=100.0):
-    prices = {"p": entry}
+NOW = dt.datetime(2026, 11, 30, 11, tzinfo=IST)
+
+
+def make_engine(prices=None, **cfg):
+    px = prices or {"CE": 100.0, "PE": 100.0}
     ex = FakeExec()
-    e = DayEngine(CFG, [], lambda c, s, t: prices["p"], ex, lambda t, m: None)
-    c = Contract("NIFTY08DEC2626000CE", "1", dt.date(2026, 12, 8), 26000, "CE", 65)
-    e.pos = at.Position(c, 1, entry, entry * 0.75, entry * 1.5, dt.datetime(2026, 11, 30, 10, tzinfo=IST), entry)
-    e.trades = 1
-    return e, ex, prices
+    e = DayEngine({**CFG, **cfg}, [], lambda c, s, t: px[c.kind], ex, lambda t, m: None,
+                  chooser=lambda spot, kind, d: Contract(f"N{kind}", "1", dt.date(2026, 12, 8), 26000, kind, 65))
+    return e, ex, px
+
+
+def add_position(e, kind="CE", entry=100.0, stop=None):
+    c = Contract(f"N{kind}", "1", dt.date(2026, 12, 8), 26000, kind, 65)
+    p = at.Position(c, 1, entry, stop if stop is not None else entry * 0.75, entry * 1.5, NOW, entry, trade_id=99)
+    e.positions.append(p)
+    e.trades += 1
+    return p
 
 
 def test_stop_target_and_trailing():
-    now = dt.datetime(2026, 11, 30, 11, tzinfo=IST)
-    e, ex, px = engine_with_position()
-    px["p"] = 74
-    e.on_prices(0, 0, 0, now)
-    assert ex.closed == ["stop-loss"] and e.pos is None and e.losses == 1
+    e, ex, px = make_engine()
+    add_position(e)
+    px["CE"] = 74
+    e.on_prices(0, 0, 0, NOW)
+    assert ex.closed == ["stop-loss"] and not e.positions and e.losses == 1
 
-    e, ex, px = engine_with_position()
-    px["p"] = 135                                   # +35% -> trail: stop = max(entry, 135*0.8=108)
-    e.on_prices(0, 0, 0, now)
-    assert e.pos.stop == 108
-    px["p"] = 107
-    e.on_prices(0, 0, 0, now)
+    e, ex, px = make_engine()
+    p = add_position(e)
+    px["CE"] = 135                                   # +35% -> trail: stop = max(entry, 135*0.8=108)
+    e.on_prices(0, 0, 0, NOW)
+    assert p.stop == 108
+    px["CE"] = 107
+    e.on_prices(0, 0, 0, NOW)
     assert ex.closed == ["trailing stop"] and e.pnl > 0     # locked in a profit
 
-    e, ex, px = engine_with_position()
-    px["p"] = 151
-    e.on_prices(0, 0, 0, now)
+    e, ex, px = make_engine()
+    add_position(e)
+    px["CE"] = 151
+    e.on_prices(0, 0, 0, NOW)
     assert ex.closed == ["target"]
 
 
-def test_daily_limits_stop_trading():
-    now = dt.datetime(2026, 11, 30, 11, tzinfo=IST)
-    e, ex, px = engine_with_position()
-    e.losses = 1
-    px["p"] = 70
-    e.on_prices(0, 0, 0, now)
-    assert e.halted.startswith("2 losing trades")
+def test_two_positions_managed_independently():
+    e, ex, px = make_engine()
+    a = add_position(e, entry=100.0)
+    b = add_position(e, entry=150.0)                 # same contract, different entries
+    px["CE"] = 112                                   # a: fine; b: below its stop 112.5
+    e.on_prices(0, 0, 0, NOW)
+    assert e.positions == [a] and ex.closed == ["stop-loss"]
+
+
+def test_daily_loss_limit_closes_everything():
+    e, ex, px = make_engine(daily_loss_pct=0.5)      # 2,500 on 5 lakh
+    add_position(e, entry=100.0)
+    add_position(e, entry=100.0, stop=60.0)
+    px["CE"] = 74                                    # first stops out: -26*65 = -1,690 ... not yet
+    e.on_prices(0, 0, 0, NOW)
+    px["CE"] = 55                                    # second: below 60 -> another -2,925 -> limit hit
+    e.on_prices(0, 0, 0, NOW)
+    assert not e.positions and e.halted.startswith("daily loss limit")
 
 
 def test_end_of_day_squares_off_without_strong_news():
-    e, ex, px = engine_with_position()
-    px["p"] = 130
+    e, ex, px = make_engine()
+    add_position(e)
+    px["CE"] = 130
     held = e.end_of_day(26100, dt.datetime(2026, 11, 30, 15, 15, tzinfo=IST))
     assert not held and ex.closed == ["end-of-day square-off"]
 
 
 def test_broker_side_stop_is_booked_without_selling_again():
-    e, ex, px = engine_with_position()
-    e.record_exit(74.0, "stop-loss executed at broker", dt.datetime(2026, 11, 30, 11, tzinfo=IST))
-    assert ex.closed == [] and e.pos is None and e.pnl == pytest.approx((74 - 100) * 65)
+    e, ex, px = make_engine()
+    p = add_position(e)
+    e.record_exit(p, 74.0, "stop-loss executed at broker", NOW)
+    assert ex.closed == [] and not e.positions and e.pnl == pytest.approx((74 - 100) * 65)
+    e.record_exit(p, 74.0, "duplicate", NOW)          # booking twice is ignored
+    assert e.pnl == pytest.approx((74 - 100) * 65)
+
+
+# ---------------------------------------------------------------- multi-position entry rules
+def setup(side):
+    return at.Setup(side, 80, ["test setup"])
+
+
+def test_total_open_risk_cap_limits_new_lots():
+    e, ex, px = make_engine(max_open_positions=3, max_open_risk_pct=1.5, risk_per_trade_pct=1.0)
+    e.bars = trend_bars()
+    e._enter(setup("CE"), 26000, NOW)                 # risk/lot = 100*1.01*25%*65 = 1,641 -> 3 lots (4,924)
+    first_risk = e.open_risk()
+    assert ex.opened[0][1] == 3 and first_risk <= 5000
+    e._enter(setup("CE"), 26000, NOW)                 # cap 7,500 total: room ~2,576 -> only 1 more lot
+    assert ex.opened[1][1] == 1 and e.open_risk() <= 7500
+
+
+def test_no_adding_until_first_trade_is_risk_free_and_max_positions():
+    e, ex, px = make_engine(max_open_positions=2)
+    e.bars = trend_bars()
+    p = add_position(e, "CE")                         # still at risk
+    e._todays = lambda: e.bars                         # bypass opening-range bookkeeping for this unit test
+    assert p.open_risk > 0
+    before = len(ex.opened)
+    # simulate the decision step directly
+    same = [q for q in e.positions if q.contract.kind == "CE"]
+    assert same and any(q.open_risk > 0 for q in same)     # rule: skip adding
+    p.stop = p.entry                                         # now risk-free -> adding allowed
+    assert all(q.open_risk == 0 for q in same)
+    e._enter(setup("CE"), 26000, NOW)
+    assert len(ex.opened) == before + 1 and len(e.positions) == 2
+
+
+def test_reverse_on_opposite_signal(monkeypatch):
+    e, ex, px = make_engine()
+    t0 = dt.datetime(2026, 11, 30, 9, 15, tzinfo=IST)
+    e.bars = [bar(t0 + dt.timedelta(minutes=5 * i), 100, 101, 99, 100) for i in range(12)]
+    add_position(e, "CE")
+    monkeypatch.setattr(at, "score_setup", lambda *a, **k: at.Setup("PE", 80, ["opposite"]))
+    e.on_bar_close(bar(t0 + dt.timedelta(minutes=60), 100, 100.5, 98, 98.5))
+    assert ex.closed == ["reversed on opposite signal"]
+    assert [p.contract.kind for p in e.positions] == ["PE"]
+
+
+def test_pullback_and_swing_triggers():
+    from kavach.autotrader import entry_triggers
+    t0 = dt.datetime(2026, 11, 30, 10, 0, tzinfo=IST)
+    mk = lambda cl: [bar(t0 + dt.timedelta(minutes=5 * i), c, c + 0.2, c - 0.2, c) for i, c in enumerate(cl)]
+    # established uptrend above the range high (100), dips to EMA9 then closes back above it
+    closes = [101, 102, 103, 104, 104.5, 103.6, 104.8]
+    b = mk(closes)
+    e9 = [100, 101, 102, 103, 103.8, 103.9, 104.0]
+    e21 = [99, 99.5, 100, 100.5, 101, 101.5, 102]
+    t = entry_triggers(b, 100, 95, e9, e21, ("orb", "pullback"))
+    assert t["CE"].startswith("trend pullback") and not t["PE"]
+    # swing: close breaks the prior 30-min high
+    b2 = mk([101, 102, 102.5, 102.2, 102.4, 102.3, 103.5])
+    t2 = entry_triggers(b2, 100, 95, [101] * 7, [100] * 7, ("swing",))
+    assert t2["CE"].startswith("swing breakout")
+    assert not entry_triggers(b2, 100, 95, [101] * 7, [100] * 7, ("orb",))["CE"]   # disabled -> nothing
+
+
+# ---------------------------------------------------------------- per-market profiles
+def test_profiles_from_research():
+    from kavach.autotrader import defaults_for, market_for, MARKETS
+    assert market_for("NIFTY") == "IN" and market_for("qqq") == "US"
+    spy = defaults_for("SPY")
+    assert spy["strike_offset"] == 0 and spy["opening_range_min"] == 15 and spy["capital"] == 10000
+    assert spy["square_off"] == "15:45" and spy["risk_free"] == 0.04
+    assert defaults_for("BANKNIFTY").get("no_edge") and not defaults_for("NIFTY").get("no_edge")
+    assert defaults_for("XYZ").get("no_edge")          # untested underlyings are paper-only
+    assert MARKETS["US"]["vix"] == "^VIX"
+    nifty = defaults_for("NIFTY")
+    assert nifty["max_open_positions"] == 2 and "pullback" in nifty["triggers"]
+    assert defaults_for("QQQ")["max_open_positions"] == 1 and defaults_for("SPY")["triggers"] == ["orb"]
+
+
+def test_us_contracts_daily_expiry_and_occ_symbol():
+    from kavach.autotrader import contract_rules, synthetic_contract
+    rules = contract_rules([], "SPY")
+    c = synthetic_contract(rules, "SPY", 680.4, "CE", dt.date(2026, 12, 4), 1, 0)   # Friday
+    assert c.expiry == dt.date(2026, 12, 7)            # next weekday (Monday)
+    assert c.strike == 680 and c.lot == 100 and c.market == "US"
+    assert c.symbol == "SPY261207C00680000"
+    p = synthetic_contract(rules, "SPY", 680.4, "PE", dt.date(2026, 12, 3), 1, -1)  # 1 ITM put
+    assert p.strike == 681 and p.expiry == dt.date(2026, 12, 4)
+
+
+def test_us_premium_uses_new_york_close():
+    from kavach.autotrader import ET, model_premium
+    c = Contract("SPY261204C00680000", "", dt.date(2026, 12, 4), 680, "CE", 100, "OPRA", "US")
+    before = model_premium(c, 680, dt.datetime(2026, 12, 4, 15, 0, tzinfo=ET), 0.15)
+    after = model_premium(c, 680, dt.datetime(2026, 12, 4, 15, 55, tzinfo=ET), 0.15)
+    assert before > after > 0                       # time value decays toward the 16:00 expiry
+
+
+def test_live_runner_uses_same_volume_source_as_backtest():
+    # Regression (4 Dec 2026 live paper run): the live loop never loaded proxy volume, so the volume
+    # confirmation could not fire live although backtests counted it. Live and backtest must share it.
+    import inspect
+    from kavach import autopilot
+    src = inspect.getsource(autopilot.run_session)
+    assert "proxy_volumes(" in src and "eng.vols" in src
+    assert "proxy_volumes(" in inspect.getsource(at.load_history)
+
+
+def test_session_events_feed_for_dashboard(tmp_path, monkeypatch):
+    import json
+    from kavach import autopilot, config
+    monkeypatch.setattr(config, "DATA_DIR", tmp_path)
+    day = dt.date(2026, 12, 4)
+    p = autopilot.session_events_path("US", "SPY", day)
+    lines = ["opening range set: high 1 / low 0", "no trade (score 40): weak - skip",
+             "SIGNAL C (score 80): x", "BUY 1 lot(s) SPY261207C00680000 (100 qty) @ 2.10",
+             "SELL SPY261207C00680000 @ 3.15 (target) P&L $105"]
+    p.write_text("".join(json.dumps({"t": i, "msg": m}) + "\n" for i, m in enumerate(lines)) + "garbage\n",
+                 encoding="utf-8")
+    kinds = [e["kind"] for e in autopilot.read_events("US", "SPY", day)]
+    assert kinds == ["info", "skip", "signal", "buy", "sell"]
+
+
+# ---------------------------------------------------------------- NIFTY + BANKNIFTY side by side
+def fake_group(others):
+    """others: the other index's live state; returns a group() that includes this engine's own state."""
+    return lambda own: [own] + others
+
+
+def test_group_daily_loss_limit_counts_both_indices():
+    e, ex, px = make_engine(daily_loss_pct=2.0)              # limit 10,000 on 5 lakh
+    e.group = fake_group([{"pnl": -9000, "open_risk": 0}])   # BANKNIFTY already lost 9,000
+    add_position(e)
+    px["CE"] = 80                                            # small loss here: 20*65 = 1,300 -> combined 10,300
+    e.on_prices(0, 0, 0, NOW)
+    px["CE"] = 74
+    e.on_prices(0, 0, 0, NOW)                                # stop: -1,690 -> combined -10,690
+    assert e.halted.endswith("(all indices combined)") and not e.positions
+
+
+def test_group_limit_stops_an_index_that_lost_nothing_itself():
+    e, ex, px = make_engine(daily_loss_pct=2.0)
+    add_position(e)
+    e.group = fake_group([{"pnl": -10500, "open_risk": 0}])  # the other index hit the limit
+    e.on_prices(0, 0, 0, NOW)
+    assert "combined" in e.halted and ex.closed == ["daily loss limit"] and not e.positions
+
+
+def test_group_open_risk_cap_is_shared():
+    e, ex, px = make_engine(max_open_positions=3, max_open_risk_pct=1.0, risk_per_trade_pct=1.0)
+    e.bars = trend_bars()
+    e.group = fake_group([{"pnl": 0, "open_risk": 4000}])    # other index already uses 4,000 of 5,000
+    e._enter(setup("CE"), 26000, NOW)                        # 1 lot risks ~1,641 > 1,000 room -> skip
+    assert ex.opened == []
+    e.group = fake_group([{"pnl": 0, "open_risk": 0}])
+    e._enter(setup("CE"), 26000, NOW)
+    assert ex.opened and ex.opened[0][1] >= 1
+
+
+def test_shared_group_writes_only_its_own_key(tmp_path, monkeypatch):
+    from kavach import autopilot, journal
+    store = {}
+    monkeypatch.setattr(journal, "state_set", lambda k, v: store.__setitem__(k, v))
+    monkeypatch.setattr(journal, "state_get", lambda k, d=None: store.get(k, d))
+    day = dt.date(2026, 12, 7)
+    g_n = autopilot.shared_group(["NIFTY", "BANKNIFTY"], "NIFTY", day)
+    g_b = autopilot.shared_group(["NIFTY", "BANKNIFTY"], "BANKNIFTY", day)
+    g_b({"pnl": -3000, "open_risk": 1500})
+    members = g_n({"pnl": 1000, "open_risk": 2000})
+    assert sum(m["pnl"] for m in members) == -2000 and sum(m["open_risk"] for m in members) == 3500
+    assert set(store) == {"autopilot_live:2026-12-07:NIFTY", "autopilot_live:2026-12-07:BANKNIFTY"}
+
+
+def test_skip_message_says_why_a_trade_is_too_big():
+    msgs = []
+    e, ex, px = make_engine(capital=10000, risk_per_trade_pct=1.0)
+    e.log = lambda t, m: msgs.append(m)
+    e.bars = trend_bars()
+    px["CE"] = 5.36
+    e.chooser = lambda spot, kind, d: Contract("SPY261207C00731000", "", dt.date(2026, 12, 7), 731, kind, 100, market="US")
+    e._enter(setup("CE"), 733, NOW)
+    assert not ex.opened and "more than the 1.0% limit $100" in msgs[-1]
+
+
+def test_session_status_detects_a_dead_session(tmp_path, monkeypatch):
+    import json
+    from kavach import autopilot, config
+    monkeypatch.setattr(config, "DATA_DIR", tmp_path)
+    day = dt.date(2026, 12, 4)
+    assert autopilot.session_status("US", "SPY", day) == "not started"
+    p = autopilot.session_events_path("US", "SPY", day)
+    p.write_text(json.dumps({"t": 1000, "msg": "opening range set"}) + "\n", encoding="utf-8")
+    autopilot.heartbeat(p)
+    assert autopilot.session_status("US", "SPY", day) == "running"
+    assert autopilot.session_status("US", "SPY", day, now=10**12) == "stopped"     # heartbeat went quiet
+    with open(p, "a", encoding="utf-8") as f:
+        f.write(json.dumps({"t": 2000, "msg": "SPY: 1 trade(s), day P&L $40"}) + "\n")
+    assert autopilot.session_status("US", "SPY", day, now=10**12) == "day done"

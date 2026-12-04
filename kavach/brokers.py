@@ -118,7 +118,7 @@ class IBKRBroker(Broker):
     """Canada + US stocks/options. Needs TWS or IB Gateway running with API enabled."""
     name = "ibkr"
 
-    def __init__(self):
+    def __init__(self, client_offset: int = 0):
         from ib_async import IB
         port = int(get_secret("IBKR_PORT", "7497"))
         if settings()["mode"] == "live" and not live_trading_allowed():
@@ -127,7 +127,7 @@ class IBKRBroker(Broker):
             raise RuntimeError("mode is paper but IBKR_PORT points at a LIVE session - refusing")
         self.ib = IB()
         self.ib.connect(get_secret("IBKR_HOST", "127.0.0.1"), port,
-                        clientId=int(get_secret("IBKR_CLIENT_ID", "17")), timeout=15)
+                        clientId=int(get_secret("IBKR_CLIENT_ID", "17")) + client_offset, timeout=15)
 
     @staticmethod
     def _stock(symbol: str):

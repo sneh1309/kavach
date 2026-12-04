@@ -1,0 +1,394 @@
+"""Auto-pick what to trade: your account balance, a tested universe, and today's movers.
+
+    kavach universe [IN|US] [--refresh]     which stocks/indices have a tested edge (weekly, cached)
+    kavach autotrade --auto [--market IN|US|ALL]
+        1. reads your account balance (broker in live mode, the paper account otherwise)
+        2. keeps only underlyings with a TESTED edge that your balance can afford at 1% risk
+        3. after the opening range, ranks them by how much they are moving TODAY
+           (gap, opening-range width, relative volume) and trades the top few side by side,
+           sharing one daily loss limit and one open-risk cap
+
+Why only a tested universe: "whatever is moving" alone is not an edge. Movers are where the
+breakout setups work best, but a stock that has never shown an edge in backtests is not traded.
+"""
+from __future__ import annotations
+
+import datetime as dt
+import json
+import time
+
+from .autotrader import (CLASSIC, INDEX_LIKE, MARKETS, PROFILES, US_ETFS, US_STOCKS, backtest, contract_rules,
+                         defaults_for, hm, hv_iv, load_history, market_for, model_premium, synthetic_contract,
+                         volume_symbol, yahoo_symbol)
+
+IN_INDICES = ["NIFTY", "BANKNIFTY", "FINNIFTY"]
+
+
+def candidates(market: str, master: list[dict] | None = None) -> list[str]:
+    """Everything that can be traded with options: India = the indices + EVERY F&O stock on NSE
+    (read from Angel One's instrument list, so it stays current; includes all Nifty 50 names).
+    US = index ETFs + liquid US stocks + Canadian companies listed in New York."""
+    if market == "US":
+        return sorted(US_ETFS) + sorted(US_STOCKS)
+    if master is None:
+        from .angelone import scrip_master
+        master = scrip_master()
+    stocks = sorted({r["name"] for r in master if r.get("exch_seg") == "NFO" and r.get("instrumenttype") == "OPTSTK"})
+    return IN_INDICES + stocks
+# Single stocks: one clean breakout trade a day (what held up best on the US ETFs).
+STOCK_PROFILE = {**CLASSIC, "triggers": ["orb"]}
+QUALIFY = {"min_trades": 15, "min_r": 0.15, "max_age_days": 7}
+# The edge test sizes from a large notional account, so it measures the SETUP (in R) and never
+# skips a signal for being too big. Whether YOUR balance can afford a name is checked live.
+RESEARCH_CAPITAL = 10_000_000
+
+
+# ------------------------------------------------------------------------------ account balance
+def paper_balance(market: str, base: float) -> float:
+    """The paper account: starting capital plus every closed paper Autopilot trade in this market."""
+    from . import journal
+    pnl = 0.0
+    for r in journal.all_trades(100000):
+        p = r["plan"]
+        if (r["mode"] == "paper" and r["kind"] == "option_intraday" and r["status"] == "closed"
+                and p.get("exit_price") is not None
+                and (p.get("contract") or {}).get("market", "IN") == market):
+            pnl += (p["exit_price"] - p["entry"]) * r["qty"]
+    return base + pnl
+
+
+def account_capital(market: str, live: bool, cfg: dict) -> tuple[float, str]:
+    """How much the Autopilot may size from: the REAL broker balance when live, the paper account
+    otherwise. `max_capital` in config caps it (never size from more than that)."""
+    base = float(cfg["capital"])
+    try:
+        if live and market == "IN":
+            from .angelone import AngelOneBroker
+            bal, src = float(AngelOneBroker().account().cash), "Angel One available cash"
+        elif live and market == "US":     # live, or the IBKR paper account (its own balance)
+            if cfg.get("broker") == "ibkr":
+                from .brokers import IBKRBroker
+                b = IBKRBroker(client_offset=99)
+                try:
+                    bal, src = float(b.account().equity), "Interactive Brokers net liquidation"
+                finally:
+                    b.ib.disconnect()
+            else:
+                from .brokers import get_broker
+                bal, src = float(get_broker("SPY").account().equity), "US broker equity"
+        else:
+            bal, src = paper_balance(market, base), "paper account"
+    except Exception as e:       # never trade on a guess: fall back to the smaller configured amount
+        bal, src = base, f"configured amount (broker balance unavailable: {str(e)[:60]})"
+    if cfg.get("max_capital"):
+        bal = min(bal, float(cfg["max_capital"]))
+    return max(bal, 0.0), src
+
+
+# ------------------------------------------------------------------------------ tested universe
+def _cache_path(market: str):
+    from .config import DATA_DIR
+    return DATA_DIR / f"universe-{market}.json"
+
+
+def scan_universe(market: str, refresh: bool = False, log=print) -> dict:
+    """Backtest every candidate (~60 days). Qualified = enough trades, a real edge, positive on the
+    most recent third of the days AND still positive with 3x slippage. Cached for a week."""
+    p = _cache_path(market)
+    if p.exists() and not refresh:
+        d = json.loads(p.read_text(encoding="utf-8"))
+        if time.time() - d.get("ts", 0) < QUALIFY["max_age_days"] * 86400:
+            return d
+    from .angelone import scrip_master
+    master = scrip_master() if market == "IN" else []
+    out = {"ts": time.time(), "date": dt.date.today().isoformat(), "market": market, "symbols": {}}
+    names = candidates(market, master)
+    log(f"  testing {len(names)} names - this takes a while")
+    for und in names:
+        try:
+            cfg = research_cfg(und)
+            hist = load_history(und)
+            days = sorted({b["time"].date() for b in hist[0]})
+            if len(days) < 20:
+                raise ValueError("not enough history")
+            cut = days[int(len(days) * 0.67)]
+            late = ([b for b in hist[0] if b["time"].date() >= days[days.index(cut) - 1]], hist[1], hist[2])
+            full, recent = backtest(cfg, master, hist), backtest(cfg, master, late)
+            stress = backtest({**cfg, "slippage_pct": 3.0}, master, hist)
+            ok = (full["trades"] >= QUALIFY["min_trades"] and full["expectancy_r"] >= QUALIFY["min_r"]
+                  and recent["expectancy_r"] > 0 and stress["expectancy_r"] > 0)
+            row = {"qualified": ok, "trades": full["trades"], "win_rate": full["win_rate"],
+                   "expectancy_r": full["expectancy_r"], "return_pct": full["return_pct"],
+                   "recent_r": recent["expectancy_r"], "stress_r": stress["expectancy_r"],
+                   "max_drawdown_pct": full["max_drawdown_pct"]}
+        except Exception as e:
+            row = {"qualified": False, "error": str(e)[:120]}
+        out["symbols"][und] = row
+        log(f"  {und:<11} {'EDGE ' if row['qualified'] else 'no   '} " + (
+            f"{row['trades']:>3} trades, win {row['win_rate']:.0%}, {row['expectancy_r']:+.2f}R per trade | "
+            f"recent third {row['recent_r']:+.2f}R | 3x slippage {row['stress_r']:+.2f}R"
+            if "trades" in row else row.get("error", "")))
+    p.write_text(json.dumps(out, indent=1), encoding="utf-8")
+    if len(qualified(market)) > int(auto_settings()["max_underlyings"]):
+        pk = picker_backtest(market, int(auto_settings()["max_underlyings"]), log=lambda m: None)
+        out["rank_mode"], out["picker"] = pk["best_mode"], pk
+        log(f"  ranking for {market}: '{pk['best_mode']}' - top {pk['top_n']} biggest movers {pk['movers_R']:+.1f}R, "
+            f"calmest {pk['calmest_R']:+.1f}R, picked blindly {pk['blind_R']:+.1f}R over {pk['days']} days")
+        p.write_text(json.dumps(out, indent=1), encoding="utf-8")
+    return out
+
+
+def rank_mode(market: str) -> str:
+    """'movers' (biggest movers first) or 'calmest', whichever the weekly test found better here."""
+    p = _cache_path(market)
+    return json.loads(p.read_text(encoding="utf-8")).get("rank_mode", "movers") if p.exists() else "movers"
+
+
+def research_cfg(und: str) -> dict:
+    """Settings used to test an underlying: its researched profile, or the stock profile."""
+    cfg = defaults_for(und)
+    if und.upper() not in PROFILES:
+        cfg = {**cfg, **STOCK_PROFILE}
+    return {**cfg, "no_edge": False, "capital": RESEARCH_CAPITAL}
+
+
+def tradable(market: str) -> list[str]:
+    """What auto-pick may choose from. auto.universe: all (default) = every scanned name with data;
+    names without a tested edge still trade, but on PAPER only. tested = only edge-passing names."""
+    if str(auto_settings().get("universe", "all")) == "tested":
+        return qualified(market)
+    p = _cache_path(market)
+    if not p.exists():
+        return qualified(market)
+    d = json.loads(p.read_text(encoding="utf-8"))
+    return [u for u, r in d["symbols"].items() if "error" not in r]
+
+
+def qualified(market: str) -> list[str]:
+    p = _cache_path(market)
+    if not p.exists():
+        return []
+    d = json.loads(p.read_text(encoding="utf-8"))
+    return [u for u, r in d["symbols"].items() if r.get("qualified")]
+
+
+# ------------------------------------------------------------------------------ today's movers
+def in_play_score(bars: list[dict], vols: dict, day: dt.date, or_minutes: int) -> dict | None:
+    """How much an underlying is moving TODAY, measured at the end of the opening range.
+    gap and range are in units of its normal daily range, so a stock and an index compare fairly."""
+    days = sorted({b["time"].date() for b in bars if b["time"].date() < day})[-10:]
+    if len(days) < 5:
+        return None
+    by_day = {d: [b for b in bars if b["time"].date() == d] for d in days + [day]}
+    today = by_day[day]
+    n = max(1, or_minutes // 5)
+    if len(today) < n:
+        return None
+    adr = sum(max(b["high"] for b in by_day[d]) - min(b["low"] for b in by_day[d]) for d in days) / len(days)
+    if adr <= 0:
+        return None
+    prev_close = by_day[days[-1]][-1]["close"]
+    orw = today[:n]
+    gap = abs(today[0]["open"] - prev_close) / adr
+    width = (max(b["high"] for b in orw) - min(b["low"] for b in orw)) / adr
+    v_today = sum(vols.get(b["time"], 0) for b in orw)
+    v_hist = [sum(vols.get(b["time"], 0) for b in by_day[d][:n]) for d in days]
+    v_hist = [v for v in v_hist if v > 0]
+    rvol = v_today / (sum(v_hist) / len(v_hist)) if v_hist and v_today else 1.0
+    score = gap + width + 0.5 * min(rvol, 4.0)
+    return {"score": round(score, 3), "gap_adr": round(gap, 2), "range_adr": round(width, 2),
+            "rvol": round(rvol, 2)}
+
+
+def one_lot_risk(und: str, spot: float, iv_pct: float, capital_cfg: dict, master: list[dict],
+                 now: dt.datetime) -> tuple[float, str]:
+    """Money one lot would risk at the stop, for the contract the Autopilot would buy now."""
+    rules = contract_rules(master, und)
+    c = synthetic_contract(rules, und, spot, "CE", now.date(), capital_cfg["min_days_to_expiry"],
+                           capital_cfg["strike_offset"])
+    prem = model_premium(c, spot, now, iv_pct / 100, capital_cfg["risk_free"]) * (1 + capital_cfg["slippage_pct"] / 100)
+    return prem * capital_cfg["stop_loss_pct"] / 100 * c.lot, c.symbol
+
+
+def rank_movers(market: str, balance: float, now: dt.datetime, log=print, master=None,
+                histories: dict | None = None) -> list[dict]:
+    """Score every qualified underlying the balance can afford; best movers first."""
+    rows = []
+    names = tradable(market)
+    good = set(qualified(market))
+    if histories is None:
+        histories = batch_histories(names, market)
+    for und in names:
+        try:
+            cfg = research_cfg(und)
+            if und not in histories:
+                continue
+            bars, vols, ivs = histories[und]
+            day = now.date()
+            s = in_play_score(bars, vols, day, cfg["opening_range_min"])
+            if not s:
+                continue
+            spot = [b for b in bars if b["time"].date() == day][-1]["close"]
+            iv = ivs.get(day) or ivs.get(max([d for d in ivs if d <= day], default=day)) or 20.0
+            risk, sym = one_lot_risk(und, spot, iv, cfg, master or [], now)
+            limit = balance * cfg["risk_per_trade_pct"] / 100
+            s.update({"underlying": und, "one_lot_risk": round(risk, 2), "affordable": risk <= limit,
+                      "contract": sym, "tested_edge": und in good})
+            rows.append(s)
+        except Exception as e:
+            log(f"  {und}: skipped ({str(e)[:80]})")
+    sign = -1 if rank_mode(market) == "movers" else 1
+    rows.sort(key=lambda r: (not r["affordable"], sign * r["score"]))
+    return rows
+
+
+def batch_histories(names: list[str], market: str, period: str = "15d") -> dict:
+    """5-min candles, volume and an IV proxy for MANY names in two downloads (fast enough to rank
+    hundreds of names right after the opening range)."""
+    import pandas as pd
+    import yfinance as yf
+    tz = MARKETS[market]["tz"]
+    vix_sym = MARKETS[market]["vix"]
+    sym = {u: yahoo_symbol(u) for u in names}
+    vsym = {u: volume_symbol(u) for u in names}
+    intr = yf.download(sorted(set(sym.values()) | set(vsym.values())), period=period, interval="5m",
+                       group_by="ticker", progress=False, threads=True, auto_adjust=False)
+    daily = yf.download(sorted(set(sym.values()) | {vix_sym}), period="3mo", interval="1d",
+                        group_by="ticker", progress=False, threads=True, auto_adjust=False)
+
+    def frame(df, t):
+        try:
+            f = df[t] if isinstance(df.columns, pd.MultiIndex) else df
+            return f.dropna(subset=["Close"])
+        except KeyError:
+            return None
+    vf = frame(daily, vix_sym)
+    vix = {ts.date(): float(x) for ts, x in vf["Close"].items()} if vf is not None else {}
+    out = {}
+    for u in names:
+        f = frame(intr, sym[u])
+        if f is None or f.empty:
+            continue
+        bars = [{"time": ts.to_pydatetime().astimezone(tz), "open": float(r.Open), "high": float(r.High),
+                 "low": float(r.Low), "close": float(r.Close)} for ts, r in f.iterrows()]
+        v = frame(intr, vsym[u])
+        vols = ({ts.to_pydatetime().astimezone(tz): float(x) for ts, x in v["Volume"].items() if x}
+                if v is not None else {})
+        if u in INDEX_LIKE:
+            ivs = vix
+        else:
+            d = frame(daily, sym[u])
+            closes = [float(x) for x in d["Close"]] if d is not None else []
+            days = [ts.date() for ts in d.index] if d is not None else []
+            ivs = {day: hv_iv(closes[:i + 1], vix.get(day, 20.0)) for i, day in enumerate(days)}
+        out[u] = (bars, vols, ivs)
+    return out
+
+
+# ------------------------------------------------------------------------------ honest check of the picker
+def picker_backtest(market: str, top_n: int = 2, log=print) -> dict:
+    """Does picking today's biggest movers beat trading the same tested names blindly?
+    For every past day: score each qualified underlying at the end of its opening range (no
+    look-ahead), take the top N, and add up what the Autopilot made on them that day."""
+    from .angelone import scrip_master
+    from .autotrader import replay_day
+    master = scrip_master() if market == "IN" else []
+    names = qualified(market)
+    per = {}
+    for und in names:
+        cfg = {**research_cfg(und), "allow_overnight": False}
+        hist = load_history(und)
+        days = sorted({b["time"].date() for b in hist[0]})[1:]
+        risk_unit = cfg["capital"] * cfg["risk_per_trade_pct"] / 100
+        per[und] = {}
+        for d in days:
+            s = in_play_score(hist[0], hist[1], d, cfg["opening_range_min"])
+            e = replay_day(d, *hist, master, cfg)
+            per[und][d] = (s["score"] if s else None, e.pnl / risk_unit, e.trades)
+    days = sorted(set.intersection(*(set(v) for v in per.values()))) if per else []
+    movers_r = calm_r = blind_r = 0.0
+    movers_t = calm_t = 0
+    for d in days:
+        scored = [(per[u][d][0], u) for u in names if per[u][d][0] is not None]
+        top = [u for _, u in sorted(scored, reverse=True)[:top_n]]
+        bottom = [u for _, u in sorted(scored)[:top_n]]
+        movers_r += sum(per[u][d][1] for u in top)
+        calm_r += sum(per[u][d][1] for u in bottom)
+        blind_r += sum(per[u][d][1] for u in names) / max(len(names), 1) * min(top_n, len(names))
+        movers_t += sum(per[u][d][2] for u in top)
+        calm_t += sum(per[u][d][2] for u in bottom)
+    res = {"market": market, "universe": names, "days": len(days), "top_n": top_n,
+           "movers_R": round(movers_r, 2), "movers_trades": movers_t,
+           "calmest_R": round(calm_r, 2), "calmest_trades": calm_t, "blind_R": round(blind_r, 2),
+           "best_mode": "movers" if movers_r >= calm_r else "calmest"}
+    log(json.dumps(res, indent=1))
+    return res
+
+
+# ------------------------------------------------------------------------------ the unattended runner
+def auto_settings() -> dict:
+    from .config import settings
+    return {"max_underlyings": 2, **(settings().get("auto") or {})}
+
+
+def run_auto(market: str, force_paper: bool = False) -> None:
+    """Pick today's underlyings from your balance and the movers, then trade them side by side."""
+    import subprocess
+    import sys
+
+    from . import journal
+    from .autopilot import autopilot_cfg, live_wanted
+    from .config import DATA_DIR
+    prof = MARKETS[market]
+    tz = prof["tz"]
+    now = dt.datetime.now(tz)
+    if now.weekday() >= 5 or now.time() >= hm(prof["close"]):
+        print(f"{market} market is closed for the day.")
+        return
+    say = lambda m: print(f"[{dt.datetime.now(tz):%H:%M:%S}] {m}", flush=True)
+    base_cfg = autopilot_cfg("NIFTY" if market == "IN" else "SPY")
+    live = live_wanted(base_cfg, force_paper) and market == "IN"
+    balance, src = account_capital(market, live, base_cfg)
+    cur = prof["currency"]
+    say(f"AUTO-PICK {market}: balance {cur}{balance:,.0f} ({src}); risk per trade "
+        f"{cur}{balance * base_cfg['risk_per_trade_pct'] / 100:,.0f}")
+    uni = scan_universe(market, log=lambda m: say(m))
+    names = tradable(market)
+    good = qualified(market)
+    if not names:
+        say("no tradable names (run: kavach universe --refresh)")
+        return
+    say(f"universe: {len(names)} names; tested edge (real money allowed): {', '.join(good) or 'none'}; "
+        f"the rest trade on PAPER until they pass the weekly test")
+    wait_until = max(research_cfg(u)["opening_range_min"] for u in names[:50] + good)
+    start = dt.datetime.combine(now.date(), hm(prof["open"]), tzinfo=tz) + dt.timedelta(minutes=wait_until + 1)
+    if dt.datetime.now(tz) < start:
+        say(f"waiting for the opening range (until {start:%H:%M}) to see what is moving")
+        time.sleep(max(0, (start - dt.datetime.now(tz)).total_seconds()))
+    from .angelone import scrip_master
+    master = scrip_master() if market == "IN" else []
+    ranked = rank_movers(market, balance, dt.datetime.now(tz), log=say, master=master)
+    say(f"ranking: {'biggest movers first' if rank_mode(market) == 'movers' else 'calmest first'} "
+        f"(what worked better in this market in the weekly test)")
+    for r in ranked[:15]:
+        say(f"  {r['underlying']:<10} {'EDGE ' if r['tested_edge'] else 'paper'} move score {r['score']:.2f} (gap {r['gap_adr']} / range {r['range_adr']}"
+            f" daily ranges, volume {r['rvol']}x) - 1 lot risks {cur}{r['one_lot_risk']:,.0f}"
+            + ("" if r["affordable"] else " - TOO BIG for your balance"))
+    picks = [r["underlying"] for r in ranked if r["affordable"]][:int(auto_settings()["max_underlyings"])]
+    if not picks:
+        say("nothing affordable is moving enough - no trades today")
+        return
+    say(f"TRADING TODAY: {', '.join(picks)} (shared daily loss limit and open-risk cap)")
+    journal.state_set(f"autopilot_group:{market}:{now.date().isoformat()}", picks)
+    procs = []
+    for u in picks:
+        log = DATA_DIR / "sessions" / f"{market}-{u}-{now.date().isoformat()}.log"
+        log.parent.mkdir(parents=True, exist_ok=True)
+        f = open(log, "a", encoding="utf-8")
+        cmd = [sys.executable, "-m", "kavach", "autotrade", "--underlying", u] + (["--paper"] if force_paper else [])
+        procs.append((u, subprocess.Popen(cmd, stdout=f, stderr=subprocess.STDOUT,
+                                          env={**__import__("os").environ, "PYTHONIOENCODING": "utf-8"}), f))
+    for u, p, f in procs:
+        p.wait()
+        f.close()
+        say(f"{u}: session finished")
