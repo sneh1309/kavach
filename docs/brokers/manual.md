@@ -1,10 +1,11 @@
-# Wealthsimple, Questrade, Zerodha & others (manual mode)
+# Wealthsimple, Webull Canada, Questrade & others (ticket mode)
 
 ## Why these are not automatic
 
 | App | Public order API for personal accounts? |
 |---|---|
 | Wealthsimple | **No.** Unofficial "APIs" need your password, break the terms of use, and are a common reason accounts get **locked**. |
+| Webull Canada | **No.** Webull's official OpenAPI serves **US** Webull accounts only; Canada isn't a supported region (checked Dec 2026, developer.webull.com). |
 | Questrade | Read-only for retail. Order placement is for approved partners only. |
 | Zerodha | Kite Connect exists (paid). It is not built into Kavach yet. Manual mode works today. |
 
@@ -18,7 +19,8 @@ biggest cause of account locks.
 ```yaml
 broker_by_market:
   IN: angelone
-  CA: manual      # Wealthsimple (TSX .TO symbols). Add  US: manual  for US stocks too
+  CA: wealthsimple   # or webull / questrade / manual - tickets name the app to use
+  US: webull         # optional: tickets for US stocks you buy in Webull Canada
 ```
 
 **Tickets for everything** (no automatic orders anywhere):
@@ -32,7 +34,7 @@ mode: manual
    BUY 12 AAPL LIMIT 231.40
    Stop-loss: 224.10   Take-profit: 246.00
    ```
-2. You place it in the app (about 20 seconds). In Wealthsimple: a **Limit buy**, then a
+2. You place it in the app (about 20 seconds). In Wealthsimple or Webull: a **Limit buy**, then a
    **Stop-limit sell** at the stop price.
 3. For options, enter each leg exactly as shown, with the **net limit price**
    (Wealthsimple supports multi-leg options in the app).

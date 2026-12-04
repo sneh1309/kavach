@@ -197,11 +197,18 @@ class IBKRBroker(Broker):
 
 
 # --------------------------------------------------------------------------- Manual (Wealthsimple etc.)
+# Brokers with no official order API for personal accounts in their country -> tickets.
+# Webull: the official OpenAPI serves US accounts only (Dec 2026); Webull Canada has none.
+TICKET_APPS = {"manual": "your app", "wealthsimple": "Wealthsimple", "webull": "Webull", "questrade": "Questrade"}
+
+
 class ManualBroker(Broker):
     """Never touches your brokerage. Sends you an order ticket to enter yourself."""
     name = "manual"
 
-    def __init__(self, equity: float | None = None):
+    def __init__(self, equity: float | None = None, app: str = "manual"):
+        self.app = TICKET_APPS.get(app, "your app")
+        self.name = app if app in TICKET_APPS else "manual"
         self.equity = equity or float(get_secret("MANUAL_ACCOUNT_EQUITY", "10000"))
 
     def account(self) -> Account:
@@ -210,7 +217,7 @@ class ManualBroker(Broker):
 
     def place(self, plan: dict, qty: int) -> str:
         from .notify import notify
-        notify(f"ORDER TICKET {plan['symbol']}", format_ticket(plan, qty))
+        notify(f"ORDER TICKET {plan['symbol']} - place it in {self.app}", format_ticket(plan, qty))
         return "manual"
 
 
@@ -300,7 +307,7 @@ def is_manual(market: str | None) -> bool:
     cfg = settings()
     if cfg["mode"] == "manual":
         return True
-    return bool(market) and cfg.get("broker_by_market", {}).get(market, cfg["broker"]) == "manual"
+    return bool(market) and cfg.get("broker_by_market", {}).get(market, cfg["broker"]) in TICKET_APPS
 
 
 def get_broker(symbol: str | None = None) -> Broker:
@@ -308,8 +315,10 @@ def get_broker(symbol: str | None = None) -> Broker:
     from .markets import market_of
     cfg = settings()
     market = market_of(symbol)
-    if is_manual(market if symbol else None) or (not symbol and cfg["broker"] == "manual"):
-        return ManualBroker()       # never logs into the brokerage: order tickets only
+    if is_manual(market if symbol else None) or (not symbol and cfg["broker"] in TICKET_APPS):
+        app = "manual" if cfg["mode"] == "manual" else (
+            cfg.get("broker_by_market", {}).get(market, cfg["broker"]) if symbol else cfg["broker"])
+        return ManualBroker(app=app)    # never logs into the brokerage: order tickets only
     name = cfg.get("broker_by_market", {}).get(market, cfg["broker"]) if symbol else cfg["broker"]
     no_alpaca_keys = not (get_secret("ALPACA_API_KEY") and get_secret("ALPACA_SECRET_KEY"))
     if cfg["mode"] == "paper" and (name == "angelone" or (name == "alpaca" and no_alpaca_keys)):

@@ -303,9 +303,11 @@ def test_wealthsimple_market_gets_tickets_while_angel_one_stays_automatic(monkey
     from kavach import brokers, exits
     from kavach.config import settings
     monkeypatch.setitem(settings(), "mode", "paper")
-    monkeypatch.setitem(settings(), "broker_by_market", {"IN": "angelone", "CA": "manual"})
+    monkeypatch.setitem(settings(), "broker_by_market", {"IN": "angelone", "CA": "manual", "US": "webull"})
     brokers._cache.clear()
-    assert brokers.is_manual("CA") and not brokers.is_manual("IN") and not brokers.is_manual("US")
+    assert brokers.is_manual("CA") and brokers.is_manual("US") and not brokers.is_manual("IN")
+    wb = brokers.get_broker("AAPL")
+    assert isinstance(wb, brokers.ManualBroker) and wb.app == "Webull"                # Webull: tickets
     assert isinstance(brokers.get_broker("SHOP.TO"), brokers.ManualBroker)
     assert not isinstance(brokers.get_broker("RELIANCE.NS"), brokers.ManualBroker)    # paper simulator
     sent = []

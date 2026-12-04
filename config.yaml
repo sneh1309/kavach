@@ -14,8 +14,9 @@ mode: paper
 broker: alpaca
 broker_by_market:
   IN: angelone
-  CA: manual          # Wealthsimple: no public API -> Kavach sends order tickets, you place them.
-                      # Angel One stays automatic. Add  US: manual  to get tickets for US stocks too.
+  CA: wealthsimple    # ticket brokers (no official order API in Canada): wealthsimple | webull | questrade
+                      # Kavach sends the order ticket, you place it. Angel One stays automatic.
+                      # Add  US: webull  (or wealthsimple) to get tickets for US stocks too.
 default_market: US
 
 # Price data: alpaca (US) | yfinance. India & Canada always use yfinance (free, read-only).

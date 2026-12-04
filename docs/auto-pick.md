@@ -69,6 +69,7 @@ India, 4 Dec 2026 (one lot at the 25% stop; stock options are monthly, so they c
 | US | **Interactive Brokers** | **Yes**: live orders with a stop-loss at IBKR (after the live switches). Start on IBKR's paper account, see [Interactive Brokers](brokers/ibkr.md) |
 | Canada | **Interactive Brokers Canada** | Yes, the same way: US-listed options, including Canadian companies listed in New York |
 | Canada | Wealthsimple | **No.** Wealthsimple has no public trading API. Automating it would mean an unofficial login, which can get the account locked, so Kavach sends trade tickets instead |
+| Canada | Webull Canada | **No.** Webull's official API serves US accounts only. Kavach sends trade tickets (`CA: webull`) |
 | Canada | Questrade | **No.** Its API doesn't let individual accounts place orders |
 
 !!! warning "Honest limits"
