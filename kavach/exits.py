@@ -62,7 +62,8 @@ def manage(broker, market: str | None = None) -> list[str]:
     from .markets import market_of
     cfg = settings()
     ocfg = cfg["options"]
-    auto = cfg.get("exits", {}).get("auto_close", True) and cfg["mode"] != "manual"
+    from .brokers import is_manual
+    auto_cfg = cfg.get("exits", {}).get("auto_close", True)
     log: list[str] = []
     try:
         positions = broker.positions()
@@ -75,6 +76,8 @@ def manage(broker, market: str | None = None) -> list[str]:
         if market and market_of(symbol) != market:
             continue
         plan = {**plan, "qty": int(qty)}
+        manual = is_manual(market_of(symbol))          # ticket market (e.g. Wealthsimple): send EXIT NOW
+        auto = auto_cfg and not manual
         try:
             price = broker.last_price(symbol)
         except Exception:
@@ -106,7 +109,7 @@ def manage(broker, market: str | None = None) -> list[str]:
             continue
 
         pnl, close_value = spread_pnl(plan, positions) if positions else (None, None)
-        if positions and pnl is None and cfg["mode"] != "manual":
+        if positions and pnl is None and not manual:
             journal.mark_closed(tid, "legs no longer at broker (closed, expired or assigned)")
             log.append(f"#{tid} {symbol}: legs gone at broker - marked closed")
             continue

@@ -115,6 +115,16 @@ def update_detail(trade_id: int, plan: dict) -> None:
         c.execute("UPDATE trades SET detail=? WHERE id=?", (json.dumps(plan, default=str), trade_id))
 
 
+def record_manual_exit(trade_id: int, price: float) -> str:
+    """You closed a ticket trade yourself (e.g. in Wealthsimple): book the exit so reminders stop."""
+    for tid, symbol, _kind, _qty, plan in open_trades():
+        if tid == trade_id:
+            update_detail(tid, {**plan, "exit_price": price})
+            mark_closed(tid, f"closed by you in the app @ {price}")
+            return f"#{tid} {symbol} recorded as closed at {price}"
+    return f"#{trade_id} is not an open trade (see: kavach journal)"
+
+
 def mark_closed(trade_id: int, reason: str) -> None:
     with _conn() as c:
         c.execute("UPDATE trades SET status=?, broker_ref=broker_ref||? WHERE id=?",

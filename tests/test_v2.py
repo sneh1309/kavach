@@ -297,3 +297,27 @@ def test_dashboard_refuses_without_confirmation_and_serves_page():
     assert c.get("/").status_code == 200 and "KAVACH LIVE" in c.get("/").text
     r = c.post("/api/trade", json={"symbol": "AAPL", "confirm": "no"})
     assert r.status_code == 400 and "Nothing was placed" in r.json()["detail"]
+
+
+def test_wealthsimple_market_gets_tickets_while_angel_one_stays_automatic(monkeypatch):
+    from kavach import brokers, exits
+    from kavach.config import settings
+    monkeypatch.setitem(settings(), "mode", "paper")
+    monkeypatch.setitem(settings(), "broker_by_market", {"IN": "angelone", "CA": "manual"})
+    brokers._cache.clear()
+    assert brokers.is_manual("CA") and not brokers.is_manual("IN") and not brokers.is_manual("US")
+    assert isinstance(brokers.get_broker("SHOP.TO"), brokers.ManualBroker)
+    assert not isinstance(brokers.get_broker("RELIANCE.NS"), brokers.ManualBroker)    # paper simulator
+    sent = []
+    monkeypatch.setattr(exits, "notify", lambda t, b: sent.append(t))
+    b = brokers.ManualBroker(10000)
+    monkeypatch.setattr(b, "last_price", lambda s: 90.0)                              # below the stop
+    plan = {"kind": "stock", "side": "buy", "entry": 100.0, "stop": 95.0, "target": 110.0, "symbol": "SHOP.TO"}
+    journal.log_trade("paper", "SHOP.TO", "buy", 5, "stock", plan, "manual", "manual")
+    out = exits.manage(b, "CA")
+    assert sent == ["EXIT NOW SHOP.TO"] and "exit ticket sent" in out[0]
+    assert [t[1] for t in journal.open_trades()] == ["SHOP.TO"]       # you close it in Wealthsimple
+    from kavach import __main__ as m
+    tid = journal.open_trades()[0][0]
+    m.main(["closed", str(tid), "91.5"])
+    assert journal.open_trades() == []

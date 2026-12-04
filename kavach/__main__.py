@@ -10,6 +10,7 @@
   kavach manage              check open trades and close at profit/stop/expiry (scheduled)
   kavach pending | approve ID | reject ID
   kavach journal             trade history
+  kavach closed ID PRICE     you closed a ticket trade yourself (Wealthsimple): record it, stop reminders
   kavach backtest SYMBOL [long|short]  how the signal did on past years
   kavach edge [SYMBOL] [--refresh]     which symbols have a proven edge (the edge gate)
   kavach serve               TradingView webhook receiver
@@ -321,6 +322,9 @@ def main(argv: list[str]) -> None:
                 run_group(force_paper="--paper" in args)       # NIFTY + BANKNIFTY side by side
             else:
                 run_session(force_paper="--paper" in args, underlying=und)
+    elif cmd == "closed":
+        from .journal import record_manual_exit
+        print(record_manual_exit(int(args[0]), float(args[1])))
     elif cmd == "lab":
         from .lab import run_lab, week_report
         if "--week" in args:

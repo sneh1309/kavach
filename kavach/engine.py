@@ -141,7 +141,8 @@ def execute(broker: Broker, report: dict, plan_index: int, interactive: bool) ->
     if report["symbol"] not in cfg["watchlist"]:
         return f"{report['symbol']} is not in watchlist - refusing"
     ticket = format_ticket(plan, plan["qty"])
-    if cfg["require_confirmation"] and cfg["mode"] != "manual":
+    from .brokers import is_manual
+    if cfg["require_confirmation"] and not is_manual(market_of(report["symbol"])):
         if not interactive:
             pid = journal.add_pending({"report": report, "plan_index": plan_index})
             notify(f"APPROVAL NEEDED #{pid} {report['symbol']}",

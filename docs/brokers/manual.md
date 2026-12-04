@@ -13,6 +13,16 @@ biggest cause of account locks.
 
 ## How manual mode works
 
+**Tickets for one market only** (recommended): Angel One stays automatic, Wealthsimple gets tickets.
+
+```yaml
+broker_by_market:
+  IN: angelone
+  CA: manual      # Wealthsimple (TSX .TO symbols). Add  US: manual  for US stocks too
+```
+
+**Tickets for everything** (no automatic orders anywhere):
+
 ```yaml
 mode: manual
 ```
@@ -28,6 +38,8 @@ mode: manual
    (Wealthsimple supports multi-leg options in the app).
 4. `kavach manage` still watches the trade and sends an **EXIT NOW** ticket when a profit target,
    loss limit, expiry or stop is reached.
+5. After you close it in the app, tell Kavach so the reminders stop and your history is right:
+   `kavach closed ID PRICE` (the ID is in `kavach journal`).
 
 Position sizing in manual mode uses the account size you enter in setup
 (`kavach set-secret MANUAL_ACCOUNT_EQUITY`).

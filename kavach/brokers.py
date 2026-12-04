@@ -294,13 +294,22 @@ def money(plan: dict) -> str:
 _cache: dict[str, Broker] = {}
 
 
+def is_manual(market: str | None) -> bool:
+    """Tickets only for this market: everything (mode: manual), or one market set to
+    `manual` in broker_by_market (e.g. CA: manual for Wealthsimple while Angel One stays automatic)."""
+    cfg = settings()
+    if cfg["mode"] == "manual":
+        return True
+    return bool(market) and cfg.get("broker_by_market", {}).get(market, cfg["broker"]) == "manual"
+
+
 def get_broker(symbol: str | None = None) -> Broker:
     """Pick the broker for a symbol's market (config: broker_by_market), else the default."""
     from .markets import market_of
     cfg = settings()
-    if cfg["mode"] == "manual":
-        return ManualBroker()
     market = market_of(symbol)
+    if is_manual(market if symbol else None) or (not symbol and cfg["broker"] == "manual"):
+        return ManualBroker()       # never logs into the brokerage: order tickets only
     name = cfg.get("broker_by_market", {}).get(market, cfg["broker"]) if symbol else cfg["broker"]
     no_alpaca_keys = not (get_secret("ALPACA_API_KEY") and get_secret("ALPACA_SECRET_KEY"))
     if cfg["mode"] == "paper" and (name == "angelone" or (name == "alpaca" and no_alpaca_keys)):
