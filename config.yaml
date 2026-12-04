@@ -146,7 +146,9 @@ autotrader_us:
 
 # Auto-pick (`kavach autotrade --auto`): trade today's movers from the tested universe
 auto:
-  max_underlyings: 2             # how many names per market at once (they share one daily loss limit)
+  max_underlyings: {IN: 3, US: 2}  # names per market at once; they SHARE one 2% daily loss limit and one
+                                   # 2% open-risk cap. Dec 2026 test (caps enforced): India 3 beat 2 in both
+                                   # halves; US 3 lost in the first half, so the US stays at 2.
   universe: all                  # all = every F&O stock + indices (India) and ~50 US/Canadian names.
                                  # Names without a tested edge trade on PAPER only. tested = edge names only.
 

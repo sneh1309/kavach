@@ -46,8 +46,11 @@ US_STOCKS = {  # liquid US-listed options (weekly Friday expiries)
     "GS", "XOM", "CVX", "COIN", "PLTR", "MU", "INTC", "UBER", "DIS", "BA", "WMT", "COST", "CRM", "ORCL", "ADBE",
     "PYPL", "MSTR", "SMCI", "ARM", "LLY", "UNH", "V", "MA", "HD", "NKE", "SBUX",
     # Canadian companies also listed in New York (options in USD through IBKR)
-    "SHOP", "RY", "TD", "ENB", "CNQ", "CP", "CNI", "BMO", "BNS", "SU"}
-CANADA_DUAL = {"SHOP", "RY", "TD", "ENB", "CNQ", "CP", "CNI", "BMO", "BNS", "SU"}
+    "SHOP", "RY", "TD", "ENB", "CNQ", "CP", "CNI", "BMO", "BNS", "SU",
+    "CM", "MFC", "SLF", "TRP", "NTR", "BN", "CVE", "TECK", "WCN", "QSR", "CCJ", "OTEX"}
+# Canadian companies whose options trade in New York (USD, weekly, far more liquid than Montreal)
+CANADA_DUAL = {"SHOP", "RY", "TD", "ENB", "CNQ", "CP", "CNI", "BMO", "BNS", "SU",
+               "CM", "MFC", "SLF", "TRP", "NTR", "BN", "CVE", "TECK", "WCN", "QSR", "CCJ", "OTEX"}
 US_UNDERLYINGS = US_ETFS | US_STOCKS
 INDEX_LIKE = {"NIFTY", "BANKNIFTY", "FINNIFTY"} | US_ETFS     # priced from the market's VIX
 

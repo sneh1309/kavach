@@ -181,3 +181,10 @@ def test_time_stop_exits_a_trade_that_goes_nowhere():
     p.stop = 100.0                                                     # stop at break-even: let it run
     eng.on_prices(26010, 26012, 26011, t + dt.timedelta(minutes=90))
     assert closed == []
+
+
+def test_names_per_market_can_differ(monkeypatch):
+    monkeypatch.setattr(uv, "auto_settings", lambda: {"max_underlyings": {"IN": 3, "US": 2}})
+    assert uv.max_names("IN") == 3 and uv.max_names("US") == 2
+    monkeypatch.setattr(uv, "auto_settings", lambda: {"max_underlyings": 2})
+    assert uv.max_names("IN") == 2

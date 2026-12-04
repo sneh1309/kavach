@@ -295,7 +295,9 @@ def main(argv: list[str]) -> None:
                 day = dt.date.fromisoformat(args[args.index("--replay") + 1])
                 print(f"Replaying {acfg['underlying']} on {day} (paper, modelled premiums, real candles)\n")
                 eng = replay_day(day, *hist, master, acfg, log=lambda t, m: print(f"[{t:%H:%M}] {m}"))
-                print(f"\nDay result: {eng.trades} trade(s), P&L ₹{eng.pnl:,.0f}")
+                from .autotrader import MARKETS, market_for
+                cur = MARKETS[market_for(acfg["underlying"])]["currency"]
+                print(f"\nDay result: {eng.trades} trade(s), P&L {cur}{eng.pnl:,.0f}")
             elif "--backtest" in args:
                 print(json.dumps(backtest(acfg, master, hist), indent=2, default=str))
             else:

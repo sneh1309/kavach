@@ -17,7 +17,7 @@ import datetime as dt
 import json
 import time
 
-from .autotrader import (CLASSIC, INDEX_LIKE, MARKETS, PROFILES, US_ETFS, US_STOCKS, backtest, contract_rules,
+from .autotrader import (CANADA_DUAL, CLASSIC, INDEX_LIKE, MARKETS, PROFILES, US_ETFS, US_STOCKS, backtest, contract_rules,
                          defaults_for, hm, hv_iv, load_history, market_for, model_premium, synthetic_contract,
                          volume_symbol, yahoo_symbol)
 
@@ -129,8 +129,8 @@ def scan_universe(market: str, refresh: bool = False, log=print) -> dict:
             f"recent third {row['recent_r']:+.2f}R | 3x slippage {row['stress_r']:+.2f}R"
             if "trades" in row else row.get("error", "")))
     p.write_text(json.dumps(out, indent=1), encoding="utf-8")
-    if len(qualified(market)) > int(auto_settings()["max_underlyings"]):
-        pk = picker_backtest(market, int(auto_settings()["max_underlyings"]), log=lambda m: None)
+    if len(qualified(market)) > max_names(market):
+        pk = picker_backtest(market, max_names(market), log=lambda m: None)
         out["rank_mode"], out["picker"] = pk["best_mode"], pk
         log(f"  ranking for {market}: '{pk['best_mode']}' - top {pk['top_n']} biggest movers {pk['movers_R']:+.1f}R, "
             f"calmest {pk['calmest_R']:+.1f}R, picked blindly {pk['blind_R']:+.1f}R over {pk['days']} days")
@@ -331,6 +331,14 @@ def auto_settings() -> dict:
     return {"max_underlyings": 2, **(settings().get("auto") or {})}
 
 
+def max_names(market: str) -> int:
+    """How many names trade side by side. A number, or one per market ({IN: 3, US: 2}).
+    They always share ONE daily loss limit and ONE open-risk cap, so more names = more chances,
+    never more risk."""
+    v = auto_settings()["max_underlyings"]
+    return int(v.get(market, 2) if isinstance(v, dict) else v)
+
+
 def run_auto(market: str, force_paper: bool = False) -> None:
     """Pick today's underlyings from your balance and the movers, then trade them side by side."""
     import subprocess
@@ -371,10 +379,10 @@ def run_auto(market: str, force_paper: bool = False) -> None:
     say(f"ranking: {'biggest movers first' if rank_mode(market) == 'movers' else 'calmest first'} "
         f"(what worked better in this market in the weekly test)")
     for r in ranked[:15]:
-        say(f"  {r['underlying']:<10} {'EDGE ' if r['tested_edge'] else 'paper'} move score {r['score']:.2f} (gap {r['gap_adr']} / range {r['range_adr']}"
+        say(f"  {r['underlying']:<6}{' CA ' if r['underlying'] in CANADA_DUAL else '    '}{'EDGE ' if r['tested_edge'] else 'paper'} move score {r['score']:.2f} (gap {r['gap_adr']} / range {r['range_adr']}"
             f" daily ranges, volume {r['rvol']}x) - 1 lot risks {cur}{r['one_lot_risk']:,.0f}"
             + ("" if r["affordable"] else " - TOO BIG for your balance"))
-    picks = [r["underlying"] for r in ranked if r["affordable"]][:int(auto_settings()["max_underlyings"])]
+    picks = [r["underlying"] for r in ranked if r["affordable"]][:max_names(market)]
     if not picks:
         say("nothing affordable is moving enough - no trades today")
         return

@@ -10,12 +10,14 @@ kavach universe --refresh               # re-test every candidate (runs weekly b
 Every session, Kavach:
 
 1. **Reads your account balance.** In live mode this is Angel One's available cash, or your US broker's equity. In paper mode it is the paper account: the starting amount plus every closed paper trade. Risk per trade is 1% of **that** amount, and the daily loss limit is 2% of it. If the broker can't be read, it uses the smaller configured amount instead of guessing. `max_capital` caps it.
-2. **Considers every optionable name.** In India: NIFTY, BANKNIFTY, FINNIFTY and **every NSE F&O stock** (about 218, which includes all Nifty 50 names), read from Angel One's instrument list. In the US: SPY, QQQ, IWM and about 50 liquid US stocks, plus Canadian companies listed in New York (SHOP, RY, TD, ENB, CNQ, CP, CNI, BMO, BNS, SU).
+2. **Considers every optionable name.** In India: NIFTY, BANKNIFTY, FINNIFTY and **every NSE F&O stock** (about 218, which includes all Nifty 50 names), read from Angel One's instrument list. In the US: SPY, QQQ, IWM and about 50 liquid US stocks, plus 22 Canadian companies listed in New York (SHOP, RY, TD, BMO, BNS, CM, ENB, TRP, CNQ, SU, CVE, CP, CNI, MFC, SLF, NTR, BN, TECK, WCN, QSR, CCJ, OTEX).
    Every Sunday each name is replayed on ~60 real days. A name has a **tested edge** if it has enough trades, at least +0.15R per trade, is positive on the most recent third of the days, **and** is still positive with 3x slippage.
    **Only names with a tested edge can use real money.** Every other name still trades, but on **paper**, until it passes. Set `auto.universe: tested` to trade only names with a tested edge.
 3. **Drops what your balance can't afford.** One option lot must not risk more than 1% at the stop.
 4. **After the opening range, ranks them by today's movement.** The score combines the gap, the opening-range width (both measured in normal daily ranges) and relative volume. Each market uses the ranking that its own test showed works better (below).
-5. **Trades the top two side by side**, sharing one daily loss limit and one open-risk cap.
+5. **Trades the top names side by side: 3 in India, 2 in the US/Canada.** They share one 2% daily loss limit and
+   one 2% open-risk cap, so at most two full-risk trades are open at once (a third opens when a stop has moved to
+   break-even or a trade has closed). More names means more chances, never more risk.
 
 ## What the test found (Dec 2026, ~60 days, 274 names)
 
@@ -90,6 +92,18 @@ India, 4 Dec 2026 (one lot at the 25% stop; stock options are monthly, so they c
 
 The model loses small amounts on the many choppy days and wins big on the few trend days. Calls and puts both
 make money; which side did better changed from one month to the next.
+
+### How many names at once (shared caps enforced, ~60 days)
+
+| Names at once | India | US / Canada |
+|---|---|---|
+| 1 | +7.6R | +7.5R |
+| 2 | +14.5R | **+13.6R** (both halves positive) |
+| 3 | **+25.7R** (better than 2 in both halves, lower drawdown) | +16.7R, but worse than 2 in the first half |
+| 4 | +25.5R, drawdown 4.1R | +26.6R, drawdown 4.1R (twice as deep) |
+
+India uses 3 and the US/Canada uses 2 (`auto.max_underlyings: {IN: 3, US: 2}`).
+
 
 Ideas tested and **rejected** (they had to help in both halves of the period in both markets):
 
