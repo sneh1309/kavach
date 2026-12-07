@@ -390,3 +390,22 @@ def test_session_status_detects_a_dead_session(tmp_path, monkeypatch):
     with open(p, "a", encoding="utf-8") as f:
         f.write(json.dumps({"t": 2000, "msg": "SPY: 1 trade(s), day P&L $40"}) + "\n")
     assert autopilot.session_status("US", "SPY", day, now=10**12) == "day done"
+
+
+def test_underlying_price_uses_the_exchange_symbol_and_falls_back_to_the_last_candle():
+    import datetime as dt
+    from kavach.autopilot import underlying_price
+    from kavach.autotrader import IST
+    asked = []
+    quote = lambda s: asked.append(s) or 1600.0
+    assert underlying_price("INFY", [], quote) == 1600.0 and asked == ["INFY.NS"]     # not the US ADR
+    underlying_price("NIFTY", [], quote)
+    assert asked[-1] == "^NSEI"
+    def down(s):
+        raise RuntimeError("no price data")
+    now = dt.datetime(2026, 12, 7, 15, 15, tzinfo=IST)
+    bars = [{"time": now - dt.timedelta(minutes=10), "close": 1190.5}]
+    assert underlying_price("ZYDUSLIFE", bars, down, now) == 1190.5                  # recent candle
+    import pytest
+    with pytest.raises(RuntimeError):
+        underlying_price("ZYDUSLIFE", [{"time": now - dt.timedelta(hours=3), "close": 1}], down, now)

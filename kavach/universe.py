@@ -41,6 +41,7 @@ QUALIFY = {"min_trades": 15, "min_r": 0.15, "max_age_days": 7}
 # The edge test sizes from a large notional account, so it measures the SETUP (in R) and never
 # skips a signal for being too big. Whether YOUR balance can afford a name is checked live.
 RESEARCH_CAPITAL = 10_000_000
+AFFORD_HEADROOM = 0.9      # pick a name only if 1 lot risks <= 90% of the per-trade limit
 
 
 # ------------------------------------------------------------------------------ account balance
@@ -232,7 +233,9 @@ def rank_movers(market: str, balance: float, now: dt.datetime, log=print, master
             iv = ivs.get(day) or ivs.get(max([d for d in ivs if d <= day], default=day)) or 20.0
             risk, sym = one_lot_risk(und, spot, iv, cfg, master or [], now)
             limit = balance * cfg["risk_per_trade_pct"] / 100
-            s.update({"underlying": und, "one_lot_risk": round(risk, 2), "affordable": risk <= limit,
+            # 10% headroom: premiums move after the opening range; a name that only just fits gets
+            # skipped all day (7 Dec: INFY/OFSS at 100-105% of the limit took 2 of 3 slots, 0 trades)
+            s.update({"underlying": und, "one_lot_risk": round(risk, 2), "affordable": risk <= AFFORD_HEADROOM * limit,
                       "contract": sym, "tested_edge": und in good})
             rows.append(s)
         except Exception as e:

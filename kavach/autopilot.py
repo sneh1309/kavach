@@ -242,6 +242,28 @@ def run_group(force_paper: bool = False) -> None:
         print(f"{u}: finished (exit {p.returncode})")
 
 
+def underlying_price(und: str, bars: list[dict], fetch=None, now: dt.datetime | None = None,
+                     max_age_min: int = 15) -> float:
+    """Spot price of the UNDERLYING on its own exchange. Uses the exchange symbol (INFY -> INFY.NS,
+    NIFTY -> ^NSEI): a bare "INFY" is the US-listed ADR in dollars, a bare "ZYDUSLIFE" has no data.
+    If the quote fails, the last closed 5-min candle is used when it is recent, so stops, targets
+    and the square-off still work; otherwise the error is raised."""
+    if fetch is None:
+        from .data import live_price as fetch
+    try:
+        px = float(fetch(yahoo_symbol(und)))
+        if px > 0:
+            return px
+        raise RuntimeError("zero price")
+    except Exception:
+        if bars:
+            last = bars[-1]
+            age = ((now or dt.datetime.now(last["time"].tzinfo)) - last["time"]).total_seconds() / 60
+            if age <= max_age_min:
+                return float(last["close"])
+        raise
+
+
 def session_events_path(market: str, und: str, day: dt.date):
     from .config import DATA_DIR
     d = DATA_DIR / "sessions"
@@ -294,7 +316,7 @@ def read_events(market: str, und: str, day: dt.date) -> list[dict]:
 def run_session(force_paper: bool = False, underlying: str | None = None) -> None:
     import yfinance as yf
     from .angelone import scrip_master
-    from .data import get_news, live_price
+    from .data import get_news
     from .llm import news_sentiment
     from .markets import global_context
 
@@ -436,7 +458,7 @@ def run_session(force_paper: bool = False, underlying: str | None = None) -> Non
                     eng.bars.append(b)    # closed before we started: context only, never a stale trade
                     continue
                 eng.on_bar_close(b)
-            spot = live_price(und)
+            spot = underlying_price(und, eng.bars, now=now)
             if hasattr(executor, "poll"):
                 for p in list(eng.positions):
                     broker_fill = executor.poll(p)
@@ -456,7 +478,11 @@ def run_session(force_paper: bool = False, underlying: str | None = None) -> Non
                        f"{e}\n" + ("Your position is still protected by the stop-loss at Angel One." if live
                                    else "Paper mode - nothing at risk."))
         if now.time() >= sq:
-            if eng.end_of_day(live_price(und), now) and eng.positions:
+            try:
+                eod_px = underlying_price(und, eng.bars, now=now, max_age_min=60)
+            except Exception:                      # never skip the square-off: use the last candle
+                eod_px = eng.bars[-1]["close"]
+            if eng.end_of_day(eod_px, now) and eng.positions:
                 journal.state_set(state_key, [
                     {"contract": {**p.contract.__dict__, "expiry": p.contract.expiry.isoformat()},
                      "lots": p.lots, "entry": p.entry, "stop": p.stop, "target": p.target,
