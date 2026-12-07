@@ -1,0 +1,9 @@
+Set up my trading agent Kavach on this laptop. This spare laptop is the only machine that runs trading tests; my main laptop must not run any.
+
+1. Clone https://github.com/sneh1309/kavach into a folder I choose (suggest C:\Users\<me>\kavach) and move this session there.
+2. Run scripts\install.ps1. In the guided setup, skip broker keys for now (paper mode only), and answer NO to the automatic schedule.
+3. Run the tests: .venv\Scripts\python -m pytest -q tests. All must pass.
+4. Read CLAUDE.md and follow its rules strictly: paper mode only, never raise risk limits, never write secrets into files, ask me before every git push.
+5. Tell me when it's ready. Next we will set up the paper test week on this laptop: hidden sessions (pythonw, no console window), automatic restart, and a git pull before each session so it always runs the latest fixes.
+
+After each market close, your job is to read that day's logs in data\sessions\, report the trades and P&L, find bugs, fix them with tests, and push the fix (after asking me), so both laptops stay in sync through GitHub.
