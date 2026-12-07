@@ -409,3 +409,46 @@ def test_underlying_price_uses_the_exchange_symbol_and_falls_back_to_the_last_ca
     import pytest
     with pytest.raises(RuntimeError):
         underlying_price("ZYDUSLIFE", [{"time": now - dt.timedelta(hours=3), "close": 1}], down, now)
+
+
+def test_same_day_restart_restores_positions_and_daily_loss():
+    """A crash/restart mid-day must not forget open positions or reset the daily loss limit."""
+    import json
+    from kavach import autopilot as ap
+    e, ex, px = make_engine()
+    p = add_position(e, "CE")
+    p.stop, p.peak, p.trade_id = 88.5, 130.0, 42
+    e.pnl, e.trades, e.losses, e.halted = -1500.0, 2, 1, ""
+    e.last_exit = NOW
+    snap = json.loads(json.dumps(ap.snapshot(e), default=str))     # as stored in the journal
+    fresh, _, _ = make_engine()
+    assert ap.restore(fresh, snap) == 1
+    q = fresh.positions[0]
+    assert (q.contract.symbol, q.lots, q.entry, q.stop, q.peak, q.trade_id) == \
+           (p.contract.symbol, p.lots, p.entry, 88.5, 130.0, 42)
+    assert q.contract.expiry == p.contract.expiry and q.entry_time == p.entry_time
+    assert (fresh.pnl, fresh.trades, fresh.losses, fresh.last_exit) == (-1500.0, 2, 1, NOW)
+    assert fresh.group_totals()[0] == -1500.0          # the daily loss limit still sees today's loss
+
+
+def test_restore_reattaches_broker_stop():
+    from kavach import autopilot as ap
+    e, _, _ = make_engine()
+    add_position(e, "PE").trade_id = 7
+
+    class Ex:
+        def sl_ref(self, t): return "SL-123"
+        def restore_sl(self, t, ref): self.got = (t, ref)
+    snap = ap.snapshot(e, Ex())
+    ex2 = Ex()
+    fresh, _, _ = make_engine()
+    ap.restore(fresh, snap, ex2)
+    assert ex2.got == (7, "SL-123")
+
+
+def test_notify_in_tests_never_hits_the_real_log(tmp_path):
+    from kavach import config, notify
+    real = config.DATA_DIR / "kavach.log"
+    before = real.stat().st_size if real.exists() else 0
+    notify.notify("TEST", "isolated")
+    assert (real.stat().st_size if real.exists() else 0) == before

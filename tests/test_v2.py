@@ -337,3 +337,18 @@ def test_cad_ticket_account_is_sized_in_usd_for_us_stocks(monkeypatch):
     def down(a, b):
         raise RuntimeError("offline")
     assert brokers.ManualBroker(500, "webull", "US", fx=down).account().equity == 350.0   # conservative
+
+
+def test_hidden_run_writes_output_to_a_console_log(tmp_path, monkeypatch):
+    """pythonw has no console: output must go to data/console/, never be lost."""
+    import sys
+    from kavach import __main__ as cli, config
+    monkeypatch.setattr(config, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(sys, "stdout", None)
+    monkeypatch.setattr(sys, "stderr", None)
+    cli.headless_output(["autotrade", "--auto", "--market", "US"])
+    print("hello from a hidden run")
+    sys.stdout.flush()
+    logs = list((tmp_path / "console").glob("autotrade-auto-market-US-*.log"))
+    assert logs and "hello from a hidden run" in logs[0].read_text(encoding="utf-8")
+    sys.stdout.close()

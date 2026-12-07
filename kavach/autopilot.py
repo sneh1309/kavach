@@ -264,6 +264,45 @@ def underlying_price(und: str, bars: list[dict], fetch=None, now: dt.datetime | 
         raise
 
 
+def pos_to_dict(p, executor=None) -> dict:
+    return {"contract": {**p.contract.__dict__, "expiry": p.contract.expiry.isoformat()},
+            "lots": p.lots, "entry": p.entry, "stop": p.stop, "target": p.target,
+            "entry_time": p.entry_time.isoformat(), "peak": p.peak, "trade_id": p.trade_id,
+            "sl_order": getattr(executor, "sl_ref", lambda t: None)(p.trade_id) if executor else None}
+
+
+def pos_from_dict(h: dict):
+    from .autotrader import Position
+    c = Contract(**{**h["contract"], "expiry": dt.date.fromisoformat(h["contract"]["expiry"])})
+    return Position(c, h["lots"], h["entry"], h["stop"], h["target"],
+                    dt.datetime.fromisoformat(h["entry_time"]), h.get("peak") or h["entry"], h.get("trade_id"))
+
+
+def intraday_key(market: str, und: str, day: dt.date) -> str:
+    return f"autopilot_intraday:{market}:{day.isoformat()}:{und}"
+
+
+def snapshot(eng, executor=None) -> dict:
+    """Everything a same-day restart needs: open positions AND today's realised P&L / trade count /
+    halt, so a crash + restart can neither forget a position nor reset the daily loss limit."""
+    return {"positions": [pos_to_dict(p, executor) for p in eng.positions], "pnl": eng.pnl,
+            "trades": eng.trades, "losses": eng.losses, "halted": eng.halted,
+            "last_exit": eng.last_exit.isoformat() if eng.last_exit else None}
+
+
+def restore(eng, snap: dict, executor=None) -> int:
+    """Put a same-day snapshot back into a fresh engine. Returns how many positions came back."""
+    eng.pnl, eng.trades, eng.losses = snap.get("pnl", 0.0), snap.get("trades", 0), snap.get("losses", 0)
+    eng.halted = snap.get("halted", "")
+    eng.last_exit = dt.datetime.fromisoformat(snap["last_exit"]) if snap.get("last_exit") else None
+    for h in snap.get("positions", []):
+        p = pos_from_dict(h)
+        eng.positions.append(p)
+        if h.get("sl_order") and executor is not None and hasattr(executor, "restore_sl"):
+            executor.restore_sl(p.trade_id, h["sl_order"])
+    return len(snap.get("positions", []))
+
+
 def session_events_path(market: str, und: str, day: dt.date):
     from .config import DATA_DIR
     d = DATA_DIR / "sessions"
@@ -412,16 +451,23 @@ def run_session(force_paper: bool = False, underlying: str | None = None) -> Non
 
     # resume a position held overnight
     state_key = f"{STATE_KEY}:{und}"
-    from .autotrader import Position
-    for h in journal.state_get(state_key) or []:
-        c = Contract(**{**h["contract"], "expiry": dt.date.fromisoformat(h["contract"]["expiry"])})
-        p = Position(c, h["lots"], h["entry"], h["stop"], h["target"],
-                     dt.datetime.fromisoformat(h["entry_time"]), h["entry"], h.get("trade_id"))
-        eng.positions.append(p)
-        if h.get("sl_order") and hasattr(executor, "restore_sl"):
-            executor.restore_sl(p.trade_id, h["sl_order"])
-        say(now, f"resumed overnight position {c.symbol} - stop {p.stop}, target {p.target}")
+    today_key = intraday_key(market, und, dt.datetime.now(TZ).date())
+    snap = journal.state_get(today_key)
+    if snap:            # restarted the same day (crash, PC restart, window closed): carry on exactly
+        n = restore(eng, snap, executor)
+        say(now, f"RESTARTED mid-day: {n} open position(s) restored, today's P&L {cur}{eng.pnl:,.0f}, "
+                 f"{eng.trades} trade(s) so far" + (f", halted: {eng.halted}" if eng.halted else ""))
+        if n or eng.trades:
+            notify("AUTOPILOT RESTARTED", f"{und}: {n} open position(s) restored, day P&L {cur}{eng.pnl:,.0f}")
+    else:
+        for h in journal.state_get(state_key) or []:
+            p = pos_from_dict(h)
+            eng.positions.append(p)
+            if h.get("sl_order") and hasattr(executor, "restore_sl"):
+                executor.restore_sl(p.trade_id, h["sl_order"])
+            say(now, f"resumed overnight position {p.contract.symbol} - stop {p.stop}, target {p.target}")
     journal.state_set(state_key, None)
+    last_snap = json.dumps(snapshot(eng, executor), default=str)
 
     # warm-up with the previous sessions' candles
     hist = yf.Ticker(yahoo_symbol(und)).history(period="5d", interval="5m").dropna()
@@ -468,6 +514,10 @@ def run_session(force_paper: bool = False, underlying: str | None = None) -> Non
             if time.time() - last_news > 3600:
                 n = news_sentiment(und, get_news(und))
                 eng.news, eng.news_conf, last_news = n.get("score", 0), n.get("confidence", 0), time.time()
+            cur_snap = json.dumps(snapshot(eng, executor), default=str)
+            if cur_snap != last_snap:            # save on every change (entry, exit, stop moved)
+                journal.state_set(today_key, json.loads(cur_snap))
+                last_snap = cur_snap
             fails = 0
             heartbeat(events)
         except Exception as e:
@@ -483,11 +533,8 @@ def run_session(force_paper: bool = False, underlying: str | None = None) -> Non
             except Exception:                      # never skip the square-off: use the last candle
                 eod_px = eng.bars[-1]["close"]
             if eng.end_of_day(eod_px, now) and eng.positions:
-                journal.state_set(state_key, [
-                    {"contract": {**p.contract.__dict__, "expiry": p.contract.expiry.isoformat()},
-                     "lots": p.lots, "entry": p.entry, "stop": p.stop, "target": p.target,
-                     "entry_time": p.entry_time.isoformat(), "trade_id": p.trade_id,
-                     "sl_order": getattr(executor, "sl_ref", lambda t: None)(p.trade_id)} for p in eng.positions])
+                journal.state_set(state_key, [pos_to_dict(p, executor) for p in eng.positions])
+            journal.state_set(today_key, {**snapshot(eng, executor), "positions": [], "done": True})
             break
         time.sleep(20)
     keep_awake(False)

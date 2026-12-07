@@ -213,7 +213,23 @@ def cmd_menu():
 
 
 # ----------------------------------------------------------------------------- dispatcher
+def headless_output(argv: list[str]) -> None:
+    """Started hidden (pythonw, no console window to close by accident): send all output to
+    data/console/<cmd>-<date>.log instead of nowhere, so crashes are still visible."""
+    if sys.stdout is not None and sys.stderr is not None:
+        return
+    import datetime as _dt
+    from .config import DATA_DIR
+    d = DATA_DIR / "console"
+    d.mkdir(parents=True, exist_ok=True)
+    name = "-".join(a.strip("-") for a in argv[:4] if a) or "kavach"
+    f = open(d / f"{name}-{_dt.date.today().isoformat()}.log", "a", encoding="utf-8", buffering=1)
+    sys.stdout = sys.stdout or f
+    sys.stderr = sys.stderr or f
+
+
 def main(argv: list[str]) -> None:
+    headless_output(argv)
     if not argv or argv[0] == "menu":
         return cmd_menu()
     if argv[0] in ("-h", "--help", "help") or "--help" in argv or "-h" in argv:   # help never runs a command
