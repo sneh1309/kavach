@@ -200,3 +200,27 @@ def test_fresh_install_reads_the_shipped_seed(tmp_path, monkeypatch):
     assert uv._cache_path("US").parent == tmp_path
     (tmp_path / "universe-US.json").write_text('{"ts": 0, "symbols": {"SPY": {"qualified": true}}}')
     assert uv._read_path("US").parent == tmp_path and uv.qualified("US") == ["SPY"]
+
+
+def test_auto_pick_restart_keeps_todays_names(monkeypatch):
+    """A restart mid-day must trade the SAME names (their positions and P&L are restored),
+    never re-rank and orphan the morning's positions."""
+    import datetime as real_dt
+    from kavach import journal, universe as uv
+    from kavach.autotrader import ET
+
+    class FakeDT(real_dt.datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return real_dt.datetime(2026, 12, 8, 11, 40, tzinfo=ET)
+    monkeypatch.setattr(uv.dt, "datetime", FakeDT)
+    monkeypatch.setattr(journal, "state_get", lambda k, d=None: ["OTEX", "BN"] if k == "autopilot_group:US:2026-12-08" else d)
+    monkeypatch.setattr(uv, "account_capital", lambda *a, **k: (10000.0, "paper"))
+    monkeypatch.setattr(uv, "scan_universe", lambda *a, **k: {})
+    monkeypatch.setattr(uv, "tradable", lambda m: ["OTEX", "BN", "BA"])
+    monkeypatch.setattr(uv, "qualified", lambda m: [])
+    monkeypatch.setattr(uv, "rank_movers", lambda *a, **k: (_ for _ in ()).throw(AssertionError("re-ranked")))
+    got = {}
+    monkeypatch.setattr(uv, "_trade_picks", lambda m, picks, fp, now, say: got.update(picks=picks))
+    uv.run_auto("US", force_paper=True)
+    assert got["picks"] == ["OTEX", "BN"]

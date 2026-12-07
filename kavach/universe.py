@@ -380,6 +380,10 @@ def run_auto(market: str, force_paper: bool = False) -> None:
         return
     say(f"universe: {len(names)} names; tested edge (real money allowed): {', '.join(good) or 'none'}; "
         f"the rest trade on PAPER until they pass the weekly test")
+    earlier = journal.state_get(f"autopilot_group:{market}:{now.date().isoformat()}")
+    if earlier:          # restarted mid-day: keep today's names, so their positions and P&L carry on
+        say(f"RESTARTED: keeping today's picks {', '.join(earlier)} (open positions and day P&L are restored)")
+        return _trade_picks(market, list(earlier), force_paper, now, say)
     wait_until = max(research_cfg(u)["opening_range_min"] for u in names[:50] + good)
     start = dt.datetime.combine(now.date(), hm(prof["open"]), tzinfo=tz) + dt.timedelta(minutes=wait_until + 1)
     if dt.datetime.now(tz) < start:
@@ -400,6 +404,14 @@ def run_auto(market: str, force_paper: bool = False) -> None:
         return
     say(f"TRADING TODAY: {', '.join(picks)} (shared daily loss limit and open-risk cap)")
     journal.state_set(f"autopilot_group:{market}:{now.date().isoformat()}", picks)
+    return _trade_picks(market, picks, force_paper, now, say)
+
+
+def _trade_picks(market: str, picks: list[str], force_paper: bool, now: dt.datetime, say) -> None:
+    """One paper/live session per picked name, side by side, until the close."""
+    import subprocess
+    import sys
+    from .config import DATA_DIR
     procs = []
     for u in picks:
         log = DATA_DIR / "sessions" / f"{market}-{u}-{now.date().isoformat()}.log"
@@ -407,7 +419,8 @@ def run_auto(market: str, force_paper: bool = False) -> None:
         f = open(log, "a", encoding="utf-8")
         cmd = [sys.executable, "-m", "kavach", "autotrade", "--underlying", u] + (["--paper"] if force_paper else [])
         procs.append((u, subprocess.Popen(cmd, stdout=f, stderr=subprocess.STDOUT,
-                                          env={**__import__("os").environ, "PYTHONIOENCODING": "utf-8"}), f))
+                                          env={**__import__("os").environ, "PYTHONIOENCODING": "utf-8"},
+                                          creationflags=0x08000000 if sys.platform == "win32" else 0), f))
     for u, p, f in procs:
         p.wait()
         f.close()

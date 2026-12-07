@@ -233,7 +233,8 @@ def run_group(force_paper: bool = False) -> None:
         cmd = [sys.executable, "-m", "kavach", "autotrade", "--underlying", u] + (["--paper"] if force_paper else [])
         f = open(log, "a", encoding="utf-8")
         procs.append((u, subprocess.Popen(cmd, stdout=f, stderr=subprocess.STDOUT,
-                                          env={**__import__("os").environ, "PYTHONIOENCODING": "utf-8"}), f, log))
+                                          env={**__import__("os").environ, "PYTHONIOENCODING": "utf-8"},
+                                          creationflags=0x08000000 if sys.platform == "win32" else 0), f, log))
         print(f"{u}: started - log {log}")
     print("Both sessions run until the close. Watch them in `kavach dashboard`.")
     for u, p, f, log in procs:
