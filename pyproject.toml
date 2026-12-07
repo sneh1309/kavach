@@ -38,4 +38,4 @@ kavach = "kavach.__main__:entry"
 packages = ["kavach"]
 
 [tool.setuptools.package-data]
-kavach = ["static/*.html"]
+kavach = ["static/*.html", "seed/*.json"]

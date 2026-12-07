@@ -1,0 +1,2247 @@
+{
+ "ts": 1796580001.619892,
+ "date": "2026-12-06",
+ "market": "IN",
+ "symbols": {
+  "NIFTY": {
+   "qualified": true,
+   "trades": 57,
+   "win_rate": 0.544,
+   "expectancy_r": 0.252,
+   "return_pct": 14.17,
+   "recent_r": 0.371,
+   "stress_r": 0.119,
+   "max_drawdown_pct": 2.85
+  },
+  "BANKNIFTY": {
+   "qualified": false,
+   "trades": 68,
+   "win_rate": 0.485,
+   "expectancy_r": 0.118,
+   "return_pct": 7.75,
+   "recent_r": 0.156,
+   "stress_r": -0.054,
+   "max_drawdown_pct": 3.24
+  },
+  "FINNIFTY": {
+   "qualified": false,
+   "trades": 21,
+   "win_rate": 0.524,
+   "expectancy_r": 0.118,
+   "return_pct": 2.41,
+   "recent_r": 0.1,
+   "stress_r": -0.027,
+   "max_drawdown_pct": 1.83
+  },
+  "360ONE": {
+   "qualified": false,
+   "trades": 36,
+   "win_rate": 0.444,
+   "expectancy_r": -0.108,
+   "return_pct": -3.79,
+   "recent_r": -0.197,
+   "stress_r": -0.243,
+   "max_drawdown_pct": 6.3
+  },
+  "ABB": {
+   "qualified": false,
+   "trades": 36,
+   "win_rate": 0.333,
+   "expectancy_r": -0.014,
+   "return_pct": -0.47,
+   "recent_r": -0.389,
+   "stress_r": -0.16,
+   "max_drawdown_pct": 5.21
+  },
+  "ABCAPITAL": {
+   "qualified": false,
+   "trades": 41,
+   "win_rate": 0.463,
+   "expectancy_r": -0.017,
+   "return_pct": -0.66,
+   "recent_r": -0.123,
+   "stress_r": -0.179,
+   "max_drawdown_pct": 2.83
+  },
+  "ACUTAAS": {
+   "qualified": false,
+   "trades": 31,
+   "win_rate": 0.484,
+   "expectancy_r": 0.045,
+   "return_pct": 1.35,
+   "recent_r": -0.315,
+   "stress_r": -0.16,
+   "max_drawdown_pct": 2.9
+  },
+  "ADANIENSOL": {
+   "qualified": false,
+   "trades": 41,
+   "win_rate": 0.39,
+   "expectancy_r": -0.054,
+   "return_pct": -2.11,
+   "recent_r": -0.222,
+   "stress_r": -0.201,
+   "max_drawdown_pct": 5.88
+  },
+  "ADANIENT": {
+   "qualified": false,
+   "trades": 49,
+   "win_rate": 0.449,
+   "expectancy_r": 0.025,
+   "return_pct": 1.17,
+   "recent_r": -0.03,
+   "stress_r": -0.125,
+   "max_drawdown_pct": 3.47
+  },
+  "ADANIGREEN": {
+   "qualified": true,
+   "trades": 42,
+   "win_rate": 0.524,
+   "expectancy_r": 0.189,
+   "return_pct": 7.58,
+   "recent_r": 0.205,
+   "stress_r": 0.019,
+   "max_drawdown_pct": 2.2
+  },
+  "ADANIPORTS": {
+   "qualified": false,
+   "trades": 25,
+   "win_rate": 0.4,
+   "expectancy_r": 0.033,
+   "return_pct": 0.79,
+   "recent_r": -0.167,
+   "stress_r": -0.108,
+   "max_drawdown_pct": 1.73
+  },
+  "ADANIPOWER": {
+   "qualified": false,
+   "trades": 38,
+   "win_rate": 0.605,
+   "expectancy_r": 0.234,
+   "return_pct": 8.58,
+   "recent_r": -0.218,
+   "stress_r": 0.089,
+   "max_drawdown_pct": 2.9
+  },
+  "ALKEM": {
+   "qualified": false,
+   "trades": 41,
+   "win_rate": 0.488,
+   "expectancy_r": 0.066,
+   "return_pct": 2.64,
+   "recent_r": 0.144,
+   "stress_r": -0.077,
+   "max_drawdown_pct": 2.21
+  },
+  "AMBER": {
+   "qualified": false,
+   "trades": 37,
+   "win_rate": 0.432,
+   "expectancy_r": 0.108,
+   "return_pct": 3.85,
+   "recent_r": -0.191,
+   "stress_r": -0.076,
+   "max_drawdown_pct": 2.94
+  },
+  "AMBUJACEM": {
+   "qualified": false,
+   "trades": 45,
+   "win_rate": 0.533,
+   "expectancy_r": 0.124,
+   "return_pct": 5.49,
+   "recent_r": 0.274,
+   "stress_r": -0.094,
+   "max_drawdown_pct": 2.81
+  },
+  "ANANDRATHI": {
+   "qualified": false,
+   "trades": 43,
+   "win_rate": 0.349,
+   "expectancy_r": -0.219,
+   "return_pct": -9.29,
+   "recent_r": -0.127,
+   "stress_r": -0.39,
+   "max_drawdown_pct": 9.29
+  },
+  "ANGELONE": {
+   "qualified": false,
+   "trades": 39,
+   "win_rate": 0.487,
+   "expectancy_r": 0.042,
+   "return_pct": 1.57,
+   "recent_r": 0.129,
+   "stress_r": -0.094,
+   "max_drawdown_pct": 2.96
+  },
+  "APARINDS": {
+   "qualified": false,
+   "trades": 37,
+   "win_rate": 0.432,
+   "expectancy_r": -0.019,
+   "return_pct": -0.67,
+   "recent_r": -0.164,
+   "stress_r": -0.172,
+   "max_drawdown_pct": 6.49
+  },
+  "APLAPOLLO": {
+   "qualified": false,
+   "trades": 31,
+   "win_rate": 0.419,
+   "expectancy_r": -0.062,
+   "return_pct": -1.86,
+   "recent_r": 0.008,
+   "stress_r": -0.255,
+   "max_drawdown_pct": 3.6
+  },
+  "APOLLOHOSP": {
+   "qualified": false,
+   "trades": 31,
+   "win_rate": 0.355,
+   "expectancy_r": -0.042,
+   "return_pct": -1.26,
+   "recent_r": -0.15,
+   "stress_r": -0.217,
+   "max_drawdown_pct": 3.74
+  },
+  "ASHOKLEY": {
+   "qualified": false,
+   "trades": 34,
+   "win_rate": 0.471,
+   "expectancy_r": 0.113,
+   "return_pct": 3.71,
+   "recent_r": 0.061,
+   "stress_r": -0.041,
+   "max_drawdown_pct": 1.86
+  },
+  "ASIANPAINT": {
+   "qualified": false,
+   "trades": 41,
+   "win_rate": 0.415,
+   "expectancy_r": -0.069,
+   "return_pct": -2.79,
+   "recent_r": -0.311,
+   "stress_r": -0.264,
+   "max_drawdown_pct": 6.68
+  },
+  "ASTRAL": {
+   "qualified": false,
+   "trades": 34,
+   "win_rate": 0.5,
+   "expectancy_r": 0.046,
+   "return_pct": 1.51,
+   "recent_r": -0.155,
+   "stress_r": -0.141,
+   "max_drawdown_pct": 3.97
+  },
+  "ATHERENERG": {
+   "qualified": false,
+   "trades": 39,
+   "win_rate": 0.385,
+   "expectancy_r": -0.049,
+   "return_pct": -1.85,
+   "recent_r": -0.025,
+   "stress_r": -0.19,
+   "max_drawdown_pct": 4.46
+  },
+  "AUBANK": {
+   "qualified": false,
+   "trades": 40,
+   "win_rate": 0.475,
+   "expectancy_r": -0.057,
+   "return_pct": -2.25,
+   "recent_r": -0.112,
+   "stress_r": -0.215,
+   "max_drawdown_pct": 4.16
+  },
+  "AUROPHARMA": {
+   "qualified": false,
+   "trades": 41,
+   "win_rate": 0.415,
+   "expectancy_r": -0.07,
+   "return_pct": -2.77,
+   "recent_r": -0.08,
+   "stress_r": -0.245,
+   "max_drawdown_pct": 4.39
+  },
+  "AXISBANK": {
+   "qualified": false,
+   "trades": 43,
+   "win_rate": 0.349,
+   "expectancy_r": -0.078,
+   "return_pct": -3.24,
+   "recent_r": 0.068,
+   "stress_r": -0.234,
+   "max_drawdown_pct": 6.69
+  },
+  "BAJAJ-AUTO": {
+   "qualified": false,
+   "trades": 39,
+   "win_rate": 0.59,
+   "expectancy_r": 0.135,
+   "return_pct": 5.17,
+   "recent_r": 0.072,
+   "stress_r": -0.019,
+   "max_drawdown_pct": 1.55
+  },
+  "BAJAJFINSV": {
+   "qualified": false,
+   "trades": 33,
+   "win_rate": 0.515,
+   "expectancy_r": 0.038,
+   "return_pct": 1.24,
+   "recent_r": 0.072,
+   "stress_r": -0.129,
+   "max_drawdown_pct": 3.32
+  },
+  "BAJFINANCE": {
+   "qualified": true,
+   "trades": 39,
+   "win_rate": 0.59,
+   "expectancy_r": 0.184,
+   "return_pct": 6.95,
+   "recent_r": 0.049,
+   "stress_r": 0.045,
+   "max_drawdown_pct": 2.22
+  },
+  "BANDHANBNK": {
+   "qualified": false,
+   "trades": 45,
+   "win_rate": 0.489,
+   "expectancy_r": 0.134,
+   "return_pct": 5.82,
+   "recent_r": 0.047,
+   "stress_r": -0.026,
+   "max_drawdown_pct": 2.01
+  },
+  "BANKBARODA": {
+   "qualified": false,
+   "trades": 41,
+   "win_rate": 0.439,
+   "expectancy_r": 0.057,
+   "return_pct": 2.28,
+   "recent_r": 0.153,
+   "stress_r": -0.1,
+   "max_drawdown_pct": 5.4
+  },
+  "BANKINDIA": {
+   "qualified": true,
+   "trades": 44,
+   "win_rate": 0.477,
+   "expectancy_r": 0.166,
+   "return_pct": 7.06,
+   "recent_r": 0.45,
+   "stress_r": 0.008,
+   "max_drawdown_pct": 1.97
+  },
+  "BDL": {
+   "qualified": false,
+   "trades": 40,
+   "win_rate": 0.475,
+   "expectancy_r": -0.01,
+   "return_pct": -0.41,
+   "recent_r": -0.181,
+   "stress_r": -0.15,
+   "max_drawdown_pct": 2.44
+  },
+  "BEL": {
+   "qualified": false,
+   "trades": 40,
+   "win_rate": 0.425,
+   "expectancy_r": -0.028,
+   "return_pct": -1.09,
+   "recent_r": -0.089,
+   "stress_r": -0.213,
+   "max_drawdown_pct": 2.9
+  },
+  "BHARATFORG": {
+   "qualified": false,
+   "trades": 36,
+   "win_rate": 0.528,
+   "expectancy_r": 0.033,
+   "return_pct": 1.15,
+   "recent_r": -0.114,
+   "stress_r": -0.121,
+   "max_drawdown_pct": 3.61
+  },
+  "BHARTIARTL": {
+   "qualified": false,
+   "trades": 33,
+   "win_rate": 0.545,
+   "expectancy_r": 0.099,
+   "return_pct": 3.18,
+   "recent_r": -0.19,
+   "stress_r": -0.044,
+   "max_drawdown_pct": 1.79
+  },
+  "BHEL": {
+   "qualified": false,
+   "trades": 41,
+   "win_rate": 0.463,
+   "expectancy_r": 0.114,
+   "return_pct": 4.4,
+   "recent_r": 0.219,
+   "stress_r": -0.053,
+   "max_drawdown_pct": 3.92
+  },
+  "BIOCON": {
+   "qualified": false,
+   "trades": 46,
+   "win_rate": 0.435,
+   "expectancy_r": 0.034,
+   "return_pct": 1.49,
+   "recent_r": -0.241,
+   "stress_r": -0.109,
+   "max_drawdown_pct": 5.38
+  },
+  "BLUESTARCO": {
+   "qualified": false,
+   "trades": 35,
+   "win_rate": 0.629,
+   "expectancy_r": 0.121,
+   "return_pct": 4.1,
+   "recent_r": 0.009,
+   "stress_r": -0.022,
+   "max_drawdown_pct": 1.62
+  },
+  "BOSCHLTD": {
+   "qualified": false,
+   "trades": 44,
+   "win_rate": 0.432,
+   "expectancy_r": 0.039,
+   "return_pct": 1.62,
+   "recent_r": -0.149,
+   "stress_r": -0.121,
+   "max_drawdown_pct": 5.16
+  },
+  "BPCL": {
+   "qualified": true,
+   "trades": 34,
+   "win_rate": 0.588,
+   "expectancy_r": 0.22,
+   "return_pct": 7.29,
+   "recent_r": 0.057,
+   "stress_r": 0.073,
+   "max_drawdown_pct": 1.62
+  },
+  "BRITANNIA": {
+   "qualified": false,
+   "trades": 35,
+   "win_rate": 0.486,
+   "expectancy_r": -0.033,
+   "return_pct": -1.14,
+   "recent_r": -0.238,
+   "stress_r": -0.187,
+   "max_drawdown_pct": 3.94
+  },
+  "BSE": {
+   "qualified": false,
+   "trades": 40,
+   "win_rate": 0.4,
+   "expectancy_r": -0.087,
+   "return_pct": -3.33,
+   "recent_r": -0.36,
+   "stress_r": -0.227,
+   "max_drawdown_pct": 5.79
+  },
+  "CAMS": {
+   "qualified": false,
+   "trades": 35,
+   "win_rate": 0.457,
+   "expectancy_r": 0.136,
+   "return_pct": 4.64,
+   "recent_r": 0.055,
+   "stress_r": -0.053,
+   "max_drawdown_pct": 3.17
+  },
+  "CANBK": {
+   "qualified": false,
+   "trades": 41,
+   "win_rate": 0.341,
+   "expectancy_r": -0.239,
+   "return_pct": -9.53,
+   "recent_r": -0.362,
+   "stress_r": -0.377,
+   "max_drawdown_pct": 9.53
+  },
+  "CDSL": {
+   "qualified": false,
+   "trades": 44,
+   "win_rate": 0.523,
+   "expectancy_r": -0.002,
+   "return_pct": -0.07,
+   "recent_r": -0.261,
+   "stress_r": -0.148,
+   "max_drawdown_pct": 4.12
+  },
+  "CGPOWER": {
+   "qualified": false,
+   "trades": 33,
+   "win_rate": 0.394,
+   "expectancy_r": -0.144,
+   "return_pct": -4.62,
+   "recent_r": -0.206,
+   "stress_r": -0.278,
+   "max_drawdown_pct": 6.02
+  },
+  "CHOLAFIN": {
+   "qualified": false,
+   "trades": 33,
+   "win_rate": 0.545,
+   "expectancy_r": 0.081,
+   "return_pct": 2.55,
+   "recent_r": -0.035,
+   "stress_r": -0.076,
+   "max_drawdown_pct": 2.49
+  },
+  "CIPLA": {
+   "qualified": false,
+   "trades": 42,
+   "win_rate": 0.381,
+   "expectancy_r": -0.287,
+   "return_pct": -11.89,
+   "recent_r": -0.129,
+   "stress_r": -0.432,
+   "max_drawdown_pct": 12.26
+  },
+  "COALINDIA": {
+   "qualified": false,
+   "trades": 33,
+   "win_rate": 0.455,
+   "expectancy_r": 0.146,
+   "return_pct": 4.75,
+   "recent_r": -0.013,
+   "stress_r": -0.007,
+   "max_drawdown_pct": 1.86
+  },
+  "COCHINSHIP": {
+   "qualified": false,
+   "trades": 36,
+   "win_rate": 0.5,
+   "expectancy_r": -0.076,
+   "return_pct": -2.65,
+   "recent_r": -0.208,
+   "stress_r": -0.198,
+   "max_drawdown_pct": 2.75
+  },
+  "COFORGE": {
+   "qualified": false,
+   "trades": 40,
+   "win_rate": 0.35,
+   "expectancy_r": -0.151,
+   "return_pct": -5.81,
+   "recent_r": -0.167,
+   "stress_r": -0.298,
+   "max_drawdown_pct": 6.63
+  },
+  "COLPAL": {
+   "qualified": false,
+   "trades": 43,
+   "win_rate": 0.442,
+   "expectancy_r": -0.027,
+   "return_pct": -1.14,
+   "recent_r": -0.313,
+   "stress_r": -0.167,
+   "max_drawdown_pct": 4.59
+  },
+  "CONCOR": {
+   "qualified": false,
+   "trades": 45,
+   "win_rate": 0.4,
+   "expectancy_r": -0.016,
+   "return_pct": -0.72,
+   "recent_r": 0.148,
+   "stress_r": -0.164,
+   "max_drawdown_pct": 6.13
+  },
+  "COROMANDEL": {
+   "qualified": true,
+   "trades": 36,
+   "win_rate": 0.583,
+   "expectancy_r": 0.225,
+   "return_pct": 7.89,
+   "recent_r": 0.071,
+   "stress_r": 0.082,
+   "max_drawdown_pct": 2.13
+  },
+  "CROMPTON": {
+   "qualified": false,
+   "trades": 38,
+   "win_rate": 0.474,
+   "expectancy_r": 0.116,
+   "return_pct": 4.3,
+   "recent_r": 0.013,
+   "stress_r": -0.028,
+   "max_drawdown_pct": 3.77
+  },
+  "CUB": {
+   "qualified": false,
+   "trades": 36,
+   "win_rate": 0.417,
+   "expectancy_r": -0.117,
+   "return_pct": -4.08,
+   "recent_r": -0.03,
+   "stress_r": -0.235,
+   "max_drawdown_pct": 7.51
+  },
+  "CUMMINSIND": {
+   "qualified": false,
+   "trades": 30,
+   "win_rate": 0.367,
+   "expectancy_r": -0.046,
+   "return_pct": -1.34,
+   "recent_r": -0.32,
+   "stress_r": -0.211,
+   "max_drawdown_pct": 3.07
+  },
+  "DABUR": {
+   "qualified": true,
+   "trades": 34,
+   "win_rate": 0.5,
+   "expectancy_r": 0.192,
+   "return_pct": 6.4,
+   "recent_r": 0.024,
+   "stress_r": 0.031,
+   "max_drawdown_pct": 2.42
+  },
+  "DATAPATTNS": {
+   "qualified": false,
+   "trades": 34,
+   "win_rate": 0.471,
+   "expectancy_r": 0.004,
+   "return_pct": 0.14,
+   "recent_r": 0.006,
+   "stress_r": -0.191,
+   "max_drawdown_pct": 3.68
+  },
+  "DELHIVERY": {
+   "qualified": false,
+   "trades": 34,
+   "win_rate": 0.382,
+   "expectancy_r": -0.044,
+   "return_pct": -1.42,
+   "recent_r": -0.254,
+   "stress_r": -0.204,
+   "max_drawdown_pct": 3.88
+  },
+  "DIVISLAB": {
+   "qualified": false,
+   "trades": 35,
+   "win_rate": 0.486,
+   "expectancy_r": 0.019,
+   "return_pct": 0.63,
+   "recent_r": -0.124,
+   "stress_r": -0.129,
+   "max_drawdown_pct": 4.58
+  },
+  "DIXON": {
+   "qualified": false,
+   "trades": 35,
+   "win_rate": 0.486,
+   "expectancy_r": 0.082,
+   "return_pct": 2.77,
+   "recent_r": -0.098,
+   "stress_r": -0.073,
+   "max_drawdown_pct": 2.33
+  },
+  "DLF": {
+   "qualified": false,
+   "trades": 35,
+   "win_rate": 0.486,
+   "expectancy_r": -0.006,
+   "return_pct": -0.2,
+   "recent_r": 0.203,
+   "stress_r": -0.197,
+   "max_drawdown_pct": 3.5
+  },
+  "DMART": {
+   "qualified": false,
+   "trades": 41,
+   "win_rate": 0.415,
+   "expectancy_r": -0.145,
+   "return_pct": -5.82,
+   "recent_r": -0.033,
+   "stress_r": -0.283,
+   "max_drawdown_pct": 7.4
+  },
+  "DRREDDY": {
+   "qualified": false,
+   "trades": 40,
+   "win_rate": 0.5,
+   "expectancy_r": -0.051,
+   "return_pct": -2.01,
+   "recent_r": -0.074,
+   "stress_r": -0.191,
+   "max_drawdown_pct": 4.7
+  },
+  "EICHERMOT": {
+   "qualified": false,
+   "trades": 44,
+   "win_rate": 0.432,
+   "expectancy_r": -0.088,
+   "return_pct": -3.73,
+   "recent_r": -0.029,
+   "stress_r": -0.272,
+   "max_drawdown_pct": 5.59
+  },
+  "ENRIN": {
+   "qualified": true,
+   "trades": 31,
+   "win_rate": 0.613,
+   "expectancy_r": 0.223,
+   "return_pct": 6.7,
+   "recent_r": 0.01,
+   "stress_r": 0.033,
+   "max_drawdown_pct": 0.96
+  },
+  "ETERNAL": {
+   "qualified": false,
+   "trades": 44,
+   "win_rate": 0.432,
+   "expectancy_r": 0.078,
+   "return_pct": 3.33,
+   "recent_r": -0.34,
+   "stress_r": -0.133,
+   "max_drawdown_pct": 4.31
+  },
+  "FEDERALBNK": {
+   "qualified": false,
+   "trades": 34,
+   "win_rate": 0.412,
+   "expectancy_r": -0.15,
+   "return_pct": -4.95,
+   "recent_r": -0.166,
+   "stress_r": -0.277,
+   "max_drawdown_pct": 6.54
+  },
+  "FORCEMOT": {
+   "qualified": false,
+   "trades": 40,
+   "win_rate": 0.425,
+   "expectancy_r": 0.033,
+   "return_pct": 1.28,
+   "recent_r": -0.026,
+   "stress_r": -0.143,
+   "max_drawdown_pct": 3.96
+  },
+  "FORTIS": {
+   "qualified": false,
+   "trades": 45,
+   "win_rate": 0.444,
+   "expectancy_r": 0.066,
+   "return_pct": 2.89,
+   "recent_r": 0.169,
+   "stress_r": -0.079,
+   "max_drawdown_pct": 3.27
+  },
+  "GAIL": {
+   "qualified": false,
+   "trades": 35,
+   "win_rate": 0.457,
+   "expectancy_r": -0.093,
+   "return_pct": -3.18,
+   "recent_r": -0.123,
+   "stress_r": -0.228,
+   "max_drawdown_pct": 4.87
+  },
+  "GLENMARK": {
+   "qualified": false,
+   "trades": 38,
+   "win_rate": 0.5,
+   "expectancy_r": 0.094,
+   "return_pct": 3.47,
+   "recent_r": -0.046,
+   "stress_r": -0.119,
+   "max_drawdown_pct": 3.68
+  },
+  "GMRAIRPORT": {
+   "qualified": false,
+   "trades": 35,
+   "win_rate": 0.486,
+   "expectancy_r": 0.064,
+   "return_pct": 2.18,
+   "recent_r": 0.011,
+   "stress_r": -0.088,
+   "max_drawdown_pct": 2.44
+  },
+  "GODFRYPHLP": {
+   "qualified": false,
+   "trades": 35,
+   "win_rate": 0.514,
+   "expectancy_r": 0.042,
+   "return_pct": 1.46,
+   "recent_r": 0.041,
+   "stress_r": -0.113,
+   "max_drawdown_pct": 2.67
+  },
+  "GODREJCP": {
+   "qualified": false,
+   "trades": 40,
+   "win_rate": 0.475,
+   "expectancy_r": 0.114,
+   "return_pct": 4.45,
+   "recent_r": 0.22,
+   "stress_r": -0.033,
+   "max_drawdown_pct": 4.3
+  },
+  "GODREJPROP": {
+   "qualified": false,
+   "trades": 40,
+   "win_rate": 0.4,
+   "expectancy_r": 0.008,
+   "return_pct": 0.3,
+   "recent_r": -0.214,
+   "stress_r": -0.188,
+   "max_drawdown_pct": 3.61
+  },
+  "GRASIM": {
+   "qualified": false,
+   "trades": 43,
+   "win_rate": 0.465,
+   "expectancy_r": -0.106,
+   "return_pct": -4.43,
+   "recent_r": -0.077,
+   "stress_r": -0.26,
+   "max_drawdown_pct": 5.09
+  },
+  "GVT&D": {
+   "qualified": false,
+   "trades": 38,
+   "win_rate": 0.395,
+   "expectancy_r": -0.072,
+   "return_pct": -2.64,
+   "recent_r": -0.37,
+   "stress_r": -0.216,
+   "max_drawdown_pct": 4.51
+  },
+  "HAL": {
+   "qualified": false,
+   "trades": 40,
+   "win_rate": 0.5,
+   "expectancy_r": -0.005,
+   "return_pct": -0.21,
+   "recent_r": -0.135,
+   "stress_r": -0.152,
+   "max_drawdown_pct": 3.65
+  },
+  "HAVELLS": {
+   "qualified": false,
+   "trades": 45,
+   "win_rate": 0.311,
+   "expectancy_r": -0.091,
+   "return_pct": -3.98,
+   "recent_r": -0.142,
+   "stress_r": -0.239,
+   "max_drawdown_pct": 4.52
+  },
+  "HCLTECH": {
+   "qualified": false,
+   "trades": 41,
+   "win_rate": 0.415,
+   "expectancy_r": -0.177,
+   "return_pct": -7.11,
+   "recent_r": -0.216,
+   "stress_r": -0.325,
+   "max_drawdown_pct": 8.17
+  },
+  "HDFCAMC": {
+   "qualified": false,
+   "trades": 43,
+   "win_rate": 0.395,
+   "expectancy_r": 0.001,
+   "return_pct": 0.02,
+   "recent_r": -0.088,
+   "stress_r": -0.137,
+   "max_drawdown_pct": 6.43
+  },
+  "HDFCBANK": {
+   "qualified": false,
+   "trades": 40,
+   "win_rate": 0.525,
+   "expectancy_r": 0.103,
+   "return_pct": 4.05,
+   "recent_r": 0.075,
+   "stress_r": -0.054,
+   "max_drawdown_pct": 3.66
+  },
+  "HDFCLIFE": {
+   "qualified": false,
+   "trades": 33,
+   "win_rate": 0.485,
+   "expectancy_r": 0.074,
+   "return_pct": 2.38,
+   "recent_r": -0.019,
+   "stress_r": -0.101,
+   "max_drawdown_pct": 4.21
+  },
+  "HEROMOTOCO": {
+   "qualified": false,
+   "trades": 31,
+   "win_rate": 0.452,
+   "expectancy_r": -0.058,
+   "return_pct": -1.75,
+   "recent_r": 0.072,
+   "stress_r": -0.214,
+   "max_drawdown_pct": 4.09
+  },
+  "HINDALCO": {
+   "qualified": false,
+   "trades": 35,
+   "win_rate": 0.4,
+   "expectancy_r": -0.048,
+   "return_pct": -1.65,
+   "recent_r": 0.002,
+   "stress_r": -0.194,
+   "max_drawdown_pct": 3.35
+  },
+  "HINDPETRO": {
+   "qualified": false,
+   "trades": 28,
+   "win_rate": 0.607,
+   "expectancy_r": 0.196,
+   "return_pct": 5.34,
+   "recent_r": -0.145,
+   "stress_r": 0.044,
+   "max_drawdown_pct": 1.45
+  },
+  "HINDUNILVR": {
+   "qualified": false,
+   "trades": 34,
+   "win_rate": 0.412,
+   "expectancy_r": 0.008,
+   "return_pct": 0.28,
+   "recent_r": 0.397,
+   "stress_r": -0.157,
+   "max_drawdown_pct": 6.12
+  },
+  "HINDZINC": {
+   "qualified": false,
+   "trades": 39,
+   "win_rate": 0.436,
+   "expectancy_r": -0.037,
+   "return_pct": -1.4,
+   "recent_r": -0.022,
+   "stress_r": -0.196,
+   "max_drawdown_pct": 3.15
+  },
+  "HYUNDAI": {
+   "qualified": false,
+   "trades": 36,
+   "win_rate": 0.528,
+   "expectancy_r": 0.096,
+   "return_pct": 3.37,
+   "recent_r": -0.193,
+   "stress_r": -0.049,
+   "max_drawdown_pct": 3.02
+  },
+  "ICICIBANK": {
+   "qualified": false,
+   "trades": 38,
+   "win_rate": 0.5,
+   "expectancy_r": 0.08,
+   "return_pct": 2.97,
+   "recent_r": 0.13,
+   "stress_r": -0.066,
+   "max_drawdown_pct": 3.68
+  },
+  "ICICIGI": {
+   "qualified": false,
+   "trades": 35,
+   "win_rate": 0.343,
+   "expectancy_r": -0.159,
+   "return_pct": -5.45,
+   "recent_r": -0.315,
+   "stress_r": -0.302,
+   "max_drawdown_pct": 7.58
+  },
+  "ICICILIFE": {
+   "qualified": false,
+   "trades": 14,
+   "win_rate": 0.429,
+   "expectancy_r": -0.178,
+   "return_pct": -2.45,
+   "recent_r": -0.392,
+   "stress_r": -0.317,
+   "max_drawdown_pct": 3.32
+  },
+  "IDEA": {
+   "qualified": false,
+   "trades": 42,
+   "win_rate": 0.452,
+   "expectancy_r": -0.002,
+   "return_pct": -0.09,
+   "recent_r": -0.245,
+   "stress_r": -0.151,
+   "max_drawdown_pct": 3.64
+  },
+  "IDFCFIRSTB": {
+   "qualified": false,
+   "trades": 44,
+   "win_rate": 0.455,
+   "expectancy_r": 0.181,
+   "return_pct": 7.74,
+   "recent_r": 0.147,
+   "stress_r": -0.036,
+   "max_drawdown_pct": 3.19
+  },
+  "INDHOTEL": {
+   "qualified": false,
+   "trades": 30,
+   "win_rate": 0.633,
+   "expectancy_r": 0.162,
+   "return_pct": 4.71,
+   "recent_r": -0.106,
+   "stress_r": -0.009,
+   "max_drawdown_pct": 2.26
+  },
+  "INDIANB": {
+   "qualified": false,
+   "trades": 45,
+   "win_rate": 0.311,
+   "expectancy_r": -0.22,
+   "return_pct": -9.63,
+   "recent_r": -0.113,
+   "stress_r": -0.345,
+   "max_drawdown_pct": 9.63
+  },
+  "INDIGO": {
+   "qualified": false,
+   "trades": 35,
+   "win_rate": 0.371,
+   "expectancy_r": -0.13,
+   "return_pct": -4.43,
+   "recent_r": -0.373,
+   "stress_r": -0.321,
+   "max_drawdown_pct": 4.84
+  },
+  "INDUSINDBK": {
+   "qualified": false,
+   "trades": 40,
+   "win_rate": 0.525,
+   "expectancy_r": 0.113,
+   "return_pct": 4.4,
+   "recent_r": 0.034,
+   "stress_r": -0.047,
+   "max_drawdown_pct": 2.1
+  },
+  "INDUSTOWER": {
+   "qualified": false,
+   "trades": 43,
+   "win_rate": 0.442,
+   "expectancy_r": 0.022,
+   "return_pct": 0.95,
+   "recent_r": 0.005,
+   "stress_r": -0.157,
+   "max_drawdown_pct": 3.4
+  },
+  "INFY": {
+   "qualified": false,
+   "trades": 32,
+   "win_rate": 0.469,
+   "expectancy_r": -0.031,
+   "return_pct": -0.97,
+   "recent_r": -0.021,
+   "stress_r": -0.188,
+   "max_drawdown_pct": 2.9
+  },
+  "INOXWIND": {
+   "qualified": false,
+   "trades": 44,
+   "win_rate": 0.523,
+   "expectancy_r": 0.241,
+   "return_pct": 10.33,
+   "recent_r": -0.076,
+   "stress_r": 0.095,
+   "max_drawdown_pct": 2.39
+  },
+  "IOC": {
+   "qualified": false,
+   "trades": 27,
+   "win_rate": 0.481,
+   "expectancy_r": 0.118,
+   "return_pct": 3.14,
+   "recent_r": -0.099,
+   "stress_r": -0.028,
+   "max_drawdown_pct": 2.34
+  },
+  "IRFC": {
+   "qualified": true,
+   "trades": 36,
+   "win_rate": 0.694,
+   "expectancy_r": 0.364,
+   "return_pct": 12.91,
+   "recent_r": 0.267,
+   "stress_r": 0.175,
+   "max_drawdown_pct": 1.25
+  },
+  "ITC": {
+   "qualified": false,
+   "trades": 48,
+   "win_rate": 0.583,
+   "expectancy_r": 0.085,
+   "return_pct": 4.03,
+   "recent_r": 0.103,
+   "stress_r": -0.091,
+   "max_drawdown_pct": 1.88
+  },
+  "JINDALSTEL": {
+   "qualified": false,
+   "trades": 39,
+   "win_rate": 0.385,
+   "expectancy_r": 0.117,
+   "return_pct": 4.44,
+   "recent_r": -0.089,
+   "stress_r": -0.055,
+   "max_drawdown_pct": 1.99
+  },
+  "JIOFIN": {
+   "qualified": false,
+   "trades": 48,
+   "win_rate": 0.5,
+   "expectancy_r": 0.101,
+   "return_pct": 4.74,
+   "recent_r": 0.021,
+   "stress_r": -0.071,
+   "max_drawdown_pct": 2.63
+  },
+  "JSWENERGY": {
+   "qualified": false,
+   "trades": 38,
+   "win_rate": 0.526,
+   "expectancy_r": 0.046,
+   "return_pct": 1.7,
+   "recent_r": -0.28,
+   "stress_r": -0.074,
+   "max_drawdown_pct": 4.59
+  },
+  "JSWSTEEL": {
+   "qualified": false,
+   "trades": 33,
+   "win_rate": 0.485,
+   "expectancy_r": 0.059,
+   "return_pct": 1.9,
+   "recent_r": -0.393,
+   "stress_r": -0.087,
+   "max_drawdown_pct": 3.27
+  },
+  "JUBLFOOD": {
+   "qualified": false,
+   "trades": 41,
+   "win_rate": 0.415,
+   "expectancy_r": -0.031,
+   "return_pct": -1.25,
+   "recent_r": -0.224,
+   "stress_r": -0.167,
+   "max_drawdown_pct": 3.83
+  },
+  "KALYANKJIL": {
+   "qualified": true,
+   "trades": 34,
+   "win_rate": 0.529,
+   "expectancy_r": 0.175,
+   "return_pct": 5.68,
+   "recent_r": 0.153,
+   "stress_r": 0.029,
+   "max_drawdown_pct": 2.01
+  },
+  "KARURVYSYA": {
+   "qualified": false,
+   "trades": 43,
+   "win_rate": 0.535,
+   "expectancy_r": 0.146,
+   "return_pct": 6.11,
+   "recent_r": 0.254,
+   "stress_r": -0.01,
+   "max_drawdown_pct": 4.57
+  },
+  "KAYNES": {
+   "qualified": false,
+   "trades": 39,
+   "win_rate": 0.41,
+   "expectancy_r": 0.045,
+   "return_pct": 1.69,
+   "recent_r": -0.18,
+   "stress_r": -0.163,
+   "max_drawdown_pct": 4.24
+  },
+  "KEI": {
+   "qualified": false,
+   "trades": 33,
+   "win_rate": 0.394,
+   "expectancy_r": -0.018,
+   "return_pct": -0.56,
+   "recent_r": -0.133,
+   "stress_r": -0.175,
+   "max_drawdown_pct": 2.47
+  },
+  "KFINTECH": {
+   "qualified": false,
+   "trades": 36,
+   "win_rate": 0.528,
+   "expectancy_r": 0.093,
+   "return_pct": 3.24,
+   "recent_r": -0.198,
+   "stress_r": -0.049,
+   "max_drawdown_pct": 3.37
+  },
+  "KOTAKBANK": {
+   "qualified": false,
+   "trades": 48,
+   "win_rate": 0.375,
+   "expectancy_r": -0.081,
+   "return_pct": -3.75,
+   "recent_r": 0.007,
+   "stress_r": -0.28,
+   "max_drawdown_pct": 5.16
+  },
+  "KPITTECH": {
+   "qualified": false,
+   "trades": 35,
+   "win_rate": 0.4,
+   "expectancy_r": -0.218,
+   "return_pct": -7.47,
+   "recent_r": -0.641,
+   "stress_r": -0.356,
+   "max_drawdown_pct": 7.47
+  },
+  "LAURUSLABS": {
+   "qualified": true,
+   "trades": 39,
+   "win_rate": 0.513,
+   "expectancy_r": 0.185,
+   "return_pct": 6.92,
+   "recent_r": 0.329,
+   "stress_r": 0.005,
+   "max_drawdown_pct": 4.74
+  },
+  "LICHSGFIN": {
+   "qualified": false,
+   "trades": 48,
+   "win_rate": 0.562,
+   "expectancy_r": 0.12,
+   "return_pct": 5.6,
+   "recent_r": 0.016,
+   "stress_r": -0.058,
+   "max_drawdown_pct": 2.8
+  },
+  "LICI": {
+   "qualified": false,
+   "trades": 39,
+   "win_rate": 0.513,
+   "expectancy_r": -0.028,
+   "return_pct": -1.08,
+   "recent_r": -0.175,
+   "stress_r": -0.192,
+   "max_drawdown_pct": 3.67
+  },
+  "LODHA": {
+   "qualified": false,
+   "trades": 39,
+   "win_rate": 0.462,
+   "expectancy_r": 0.042,
+   "return_pct": 1.57,
+   "recent_r": 0.005,
+   "stress_r": -0.117,
+   "max_drawdown_pct": 3.07
+  },
+  "LT": {
+   "qualified": false,
+   "trades": 41,
+   "win_rate": 0.463,
+   "expectancy_r": -0.005,
+   "return_pct": -0.2,
+   "recent_r": 0.081,
+   "stress_r": -0.159,
+   "max_drawdown_pct": 3.24
+  },
+  "LTF": {
+   "qualified": false,
+   "trades": 41,
+   "win_rate": 0.39,
+   "expectancy_r": -0.024,
+   "return_pct": -0.93,
+   "recent_r": -0.178,
+   "stress_r": -0.18,
+   "max_drawdown_pct": 4.06
+  },
+  "LTM": {
+   "qualified": false,
+   "trades": 40,
+   "win_rate": 0.5,
+   "expectancy_r": -0.025,
+   "return_pct": -0.96,
+   "recent_r": 0.16,
+   "stress_r": -0.167,
+   "max_drawdown_pct": 5.95
+  },
+  "LUPIN": {
+   "qualified": false,
+   "trades": 39,
+   "win_rate": 0.41,
+   "expectancy_r": -0.007,
+   "return_pct": -0.28,
+   "recent_r": -0.08,
+   "stress_r": -0.204,
+   "max_drawdown_pct": 4.29
+  },
+  "M&M": {
+   "qualified": false,
+   "trades": 36,
+   "win_rate": 0.472,
+   "expectancy_r": -0.003,
+   "return_pct": -0.11,
+   "recent_r": -0.176,
+   "stress_r": -0.144,
+   "max_drawdown_pct": 2.8
+  },
+  "MAHABANK": {
+   "qualified": false,
+   "trades": 34,
+   "win_rate": 0.412,
+   "expectancy_r": 0.091,
+   "return_pct": 3.01,
+   "recent_r": 0.266,
+   "stress_r": -0.056,
+   "max_drawdown_pct": 4.08
+  },
+  "MANAPPURAM": {
+   "qualified": false,
+   "trades": 41,
+   "win_rate": 0.439,
+   "expectancy_r": 0.134,
+   "return_pct": 5.21,
+   "recent_r": 0.071,
+   "stress_r": -0.039,
+   "max_drawdown_pct": 2.65
+  },
+  "MANKIND": {
+   "qualified": false,
+   "trades": 45,
+   "win_rate": 0.378,
+   "expectancy_r": 0.02,
+   "return_pct": 0.9,
+   "recent_r": -0.175,
+   "stress_r": -0.126,
+   "max_drawdown_pct": 4.02
+  },
+  "MARICO": {
+   "qualified": false,
+   "trades": 33,
+   "win_rate": 0.455,
+   "expectancy_r": -0.046,
+   "return_pct": -1.46,
+   "recent_r": -0.16,
+   "stress_r": -0.195,
+   "max_drawdown_pct": 4.06
+  },
+  "MARUTI": {
+   "qualified": false,
+   "trades": 44,
+   "win_rate": 0.432,
+   "expectancy_r": -0.02,
+   "return_pct": -0.86,
+   "recent_r": 0.014,
+   "stress_r": -0.156,
+   "max_drawdown_pct": 3.49
+  },
+  "MAXHEALTH": {
+   "qualified": false,
+   "trades": 40,
+   "win_rate": 0.425,
+   "expectancy_r": -0.17,
+   "return_pct": -6.67,
+   "recent_r": 0.0,
+   "stress_r": -0.299,
+   "max_drawdown_pct": 7.95
+  },
+  "MAZDOCK": {
+   "qualified": false,
+   "trades": 47,
+   "win_rate": 0.426,
+   "expectancy_r": -0.092,
+   "return_pct": -4.23,
+   "recent_r": -0.258,
+   "stress_r": -0.237,
+   "max_drawdown_pct": 6.6
+  },
+  "MCX": {
+   "qualified": true,
+   "trades": 47,
+   "win_rate": 0.511,
+   "expectancy_r": 0.22,
+   "return_pct": 9.92,
+   "recent_r": 0.325,
+   "stress_r": 0.063,
+   "max_drawdown_pct": 1.91
+  },
+  "MFSL": {
+   "qualified": true,
+   "trades": 34,
+   "win_rate": 0.529,
+   "expectancy_r": 0.232,
+   "return_pct": 7.69,
+   "recent_r": 0.264,
+   "stress_r": 0.078,
+   "max_drawdown_pct": 1.68
+  },
+  "MOTHERSON": {
+   "qualified": false,
+   "trades": 36,
+   "win_rate": 0.472,
+   "expectancy_r": -0.124,
+   "return_pct": -4.23,
+   "recent_r": -0.037,
+   "stress_r": -0.262,
+   "max_drawdown_pct": 4.81
+  },
+  "MOTILALOFS": {
+   "qualified": false,
+   "trades": 35,
+   "win_rate": 0.371,
+   "expectancy_r": -0.11,
+   "return_pct": -3.66,
+   "recent_r": -0.285,
+   "stress_r": -0.252,
+   "max_drawdown_pct": 4.32
+  },
+  "MPHASIS": {
+   "qualified": false,
+   "trades": 31,
+   "win_rate": 0.484,
+   "expectancy_r": -0.073,
+   "return_pct": -2.17,
+   "recent_r": -0.048,
+   "stress_r": -0.224,
+   "max_drawdown_pct": 4.56
+  },
+  "MUTHOOTFIN": {
+   "qualified": false,
+   "trades": 34,
+   "win_rate": 0.412,
+   "expectancy_r": -0.119,
+   "return_pct": -3.94,
+   "recent_r": -0.283,
+   "stress_r": -0.276,
+   "max_drawdown_pct": 3.96
+  },
+  "NAM-INDIA": {
+   "qualified": false,
+   "trades": 41,
+   "win_rate": 0.512,
+   "expectancy_r": 0.025,
+   "return_pct": 0.98,
+   "recent_r": 0.073,
+   "stress_r": -0.09,
+   "max_drawdown_pct": 4.43
+  },
+  "NATIONALUM": {
+   "qualified": false,
+   "trades": 35,
+   "win_rate": 0.514,
+   "expectancy_r": 0.069,
+   "return_pct": 2.33,
+   "recent_r": 0.182,
+   "stress_r": -0.081,
+   "max_drawdown_pct": 4.15
+  },
+  "NAUKRI": {
+   "qualified": false,
+   "trades": 30,
+   "win_rate": 0.467,
+   "expectancy_r": -0.133,
+   "return_pct": -3.86,
+   "recent_r": -0.594,
+   "stress_r": -0.31,
+   "max_drawdown_pct": 6.41
+  },
+  "NAVINFLUOR": {
+   "qualified": false,
+   "trades": 43,
+   "win_rate": 0.465,
+   "expectancy_r": -0.012,
+   "return_pct": -0.49,
+   "recent_r": 0.057,
+   "stress_r": -0.171,
+   "max_drawdown_pct": 2.82
+  },
+  "NBCC": {
+   "qualified": false,
+   "trades": 41,
+   "win_rate": 0.537,
+   "expectancy_r": 0.176,
+   "return_pct": 7.05,
+   "recent_r": -0.216,
+   "stress_r": -0.006,
+   "max_drawdown_pct": 2.76
+  },
+  "NESTLEIND": {
+   "qualified": false,
+   "trades": 43,
+   "win_rate": 0.419,
+   "expectancy_r": -0.005,
+   "return_pct": -0.22,
+   "recent_r": -0.051,
+   "stress_r": -0.162,
+   "max_drawdown_pct": 4.39
+  },
+  "NHPC": {
+   "qualified": false,
+   "trades": 41,
+   "win_rate": 0.512,
+   "expectancy_r": 0.097,
+   "return_pct": 3.91,
+   "recent_r": -0.086,
+   "stress_r": -0.075,
+   "max_drawdown_pct": 3.97
+  },
+  "NMDC": {
+   "qualified": false,
+   "trades": 30,
+   "win_rate": 0.333,
+   "expectancy_r": 0.023,
+   "return_pct": 0.69,
+   "recent_r": -0.035,
+   "stress_r": -0.127,
+   "max_drawdown_pct": 3.65
+  },
+  "NTPC": {
+   "qualified": false,
+   "trades": 43,
+   "win_rate": 0.442,
+   "expectancy_r": -0.111,
+   "return_pct": -4.73,
+   "recent_r": 0.027,
+   "stress_r": -0.244,
+   "max_drawdown_pct": 8.83
+  },
+  "NYKAA": {
+   "qualified": false,
+   "trades": 39,
+   "win_rate": 0.538,
+   "expectancy_r": 0.017,
+   "return_pct": 0.64,
+   "recent_r": 0.14,
+   "stress_r": -0.135,
+   "max_drawdown_pct": 2.71
+  },
+  "OBEROIRLTY": {
+   "qualified": false,
+   "trades": 42,
+   "win_rate": 0.381,
+   "expectancy_r": -0.094,
+   "return_pct": -3.87,
+   "recent_r": -0.215,
+   "stress_r": -0.234,
+   "max_drawdown_pct": 5.53
+  },
+  "OFSS": {
+   "qualified": false,
+   "trades": 40,
+   "win_rate": 0.35,
+   "expectancy_r": -0.096,
+   "return_pct": -3.72,
+   "recent_r": -0.327,
+   "stress_r": -0.241,
+   "max_drawdown_pct": 6.24
+  },
+  "OIL": {
+   "qualified": false,
+   "trades": 41,
+   "win_rate": 0.488,
+   "expectancy_r": -0.124,
+   "return_pct": -4.96,
+   "recent_r": 0.077,
+   "stress_r": -0.292,
+   "max_drawdown_pct": 7.94
+  },
+  "ONGC": {
+   "qualified": false,
+   "trades": 36,
+   "win_rate": 0.361,
+   "expectancy_r": -0.117,
+   "return_pct": -4.14,
+   "recent_r": -0.335,
+   "stress_r": -0.254,
+   "max_drawdown_pct": 4.9
+  },
+  "PAGEIND": {
+   "qualified": false,
+   "trades": 43,
+   "win_rate": 0.419,
+   "expectancy_r": 0.003,
+   "return_pct": 0.11,
+   "recent_r": 0.232,
+   "stress_r": -0.137,
+   "max_drawdown_pct": 4.05
+  },
+  "PATANJALI": {
+   "qualified": false,
+   "trades": 38,
+   "win_rate": 0.474,
+   "expectancy_r": 0.125,
+   "return_pct": 4.66,
+   "recent_r": 0.124,
+   "stress_r": -0.023,
+   "max_drawdown_pct": 3.81
+  },
+  "PAYTM": {
+   "qualified": false,
+   "trades": 48,
+   "win_rate": 0.375,
+   "expectancy_r": -0.089,
+   "return_pct": -4.01,
+   "recent_r": -0.037,
+   "stress_r": -0.193,
+   "max_drawdown_pct": 5.63
+  },
+  "PERSISTENT": {
+   "qualified": false,
+   "trades": 31,
+   "win_rate": 0.355,
+   "expectancy_r": -0.192,
+   "return_pct": -5.71,
+   "recent_r": -0.515,
+   "stress_r": -0.328,
+   "max_drawdown_pct": 6.48
+  },
+  "PETRONET": {
+   "qualified": false,
+   "trades": 32,
+   "win_rate": 0.5,
+   "expectancy_r": -0.084,
+   "return_pct": -2.63,
+   "recent_r": 0.102,
+   "stress_r": -0.234,
+   "max_drawdown_pct": 5.53
+  },
+  "PFC": {
+   "qualified": false,
+   "trades": 43,
+   "win_rate": 0.326,
+   "expectancy_r": -0.207,
+   "return_pct": -8.76,
+   "recent_r": -0.295,
+   "stress_r": -0.342,
+   "max_drawdown_pct": 9.01
+  },
+  "PGEL": {
+   "qualified": false,
+   "trades": 47,
+   "win_rate": 0.468,
+   "expectancy_r": -0.01,
+   "return_pct": -0.46,
+   "recent_r": -0.151,
+   "stress_r": -0.174,
+   "max_drawdown_pct": 3.66
+  },
+  "PHOENIXLTD": {
+   "qualified": false,
+   "trades": 36,
+   "win_rate": 0.417,
+   "expectancy_r": 0.045,
+   "return_pct": 1.58,
+   "recent_r": 0.194,
+   "stress_r": -0.113,
+   "max_drawdown_pct": 3.43
+  },
+  "PIDILITIND": {
+   "qualified": false,
+   "trades": 34,
+   "win_rate": 0.353,
+   "expectancy_r": -0.052,
+   "return_pct": -1.72,
+   "recent_r": 0.336,
+   "stress_r": -0.195,
+   "max_drawdown_pct": 5.92
+  },
+  "PIIND": {
+   "qualified": false,
+   "trades": 49,
+   "win_rate": 0.388,
+   "expectancy_r": 0.035,
+   "return_pct": 1.67,
+   "recent_r": -0.025,
+   "stress_r": -0.109,
+   "max_drawdown_pct": 2.28
+  },
+  "PNB": {
+   "qualified": false,
+   "trades": 37,
+   "win_rate": 0.514,
+   "expectancy_r": 0.183,
+   "return_pct": 6.48,
+   "recent_r": 0.405,
+   "stress_r": -0.043,
+   "max_drawdown_pct": 1.56
+  },
+  "PNBHOUSING": {
+   "qualified": false,
+   "trades": 40,
+   "win_rate": 0.5,
+   "expectancy_r": 0.031,
+   "return_pct": 1.19,
+   "recent_r": -0.103,
+   "stress_r": -0.161,
+   "max_drawdown_pct": 2.58
+  },
+  "POLICYBZR": {
+   "qualified": true,
+   "trades": 37,
+   "win_rate": 0.514,
+   "expectancy_r": 0.251,
+   "return_pct": 8.88,
+   "recent_r": 0.463,
+   "stress_r": 0.007,
+   "max_drawdown_pct": 1.26
+  },
+  "POLYCAB": {
+   "qualified": false,
+   "trades": 37,
+   "win_rate": 0.541,
+   "expectancy_r": -0.089,
+   "return_pct": -3.16,
+   "recent_r": -0.2,
+   "stress_r": -0.233,
+   "max_drawdown_pct": 6.64
+  },
+  "POWERGRID": {
+   "qualified": false,
+   "trades": 34,
+   "win_rate": 0.471,
+   "expectancy_r": 0.041,
+   "return_pct": 1.35,
+   "recent_r": 0.27,
+   "stress_r": -0.103,
+   "max_drawdown_pct": 2.73
+  },
+  "POWERINDIA": {
+   "qualified": false,
+   "trades": 29,
+   "win_rate": 0.483,
+   "expectancy_r": 0.08,
+   "return_pct": 2.21,
+   "recent_r": -0.239,
+   "stress_r": -0.076,
+   "max_drawdown_pct": 2.47
+  },
+  "PREMIERENE": {
+   "qualified": false,
+   "trades": 45,
+   "win_rate": 0.467,
+   "expectancy_r": -0.045,
+   "return_pct": -1.99,
+   "recent_r": -0.055,
+   "stress_r": -0.202,
+   "max_drawdown_pct": 5.67
+  },
+  "PRESTIGE": {
+   "qualified": false,
+   "trades": 42,
+   "win_rate": 0.524,
+   "expectancy_r": 0.027,
+   "return_pct": 1.11,
+   "recent_r": -0.123,
+   "stress_r": -0.153,
+   "max_drawdown_pct": 2.92
+  },
+  "RADICO": {
+   "qualified": false,
+   "trades": 49,
+   "win_rate": 0.388,
+   "expectancy_r": -0.017,
+   "return_pct": -0.83,
+   "recent_r": -0.159,
+   "stress_r": -0.164,
+   "max_drawdown_pct": 4.75
+  },
+  "RBLBANK": {
+   "qualified": false,
+   "trades": 46,
+   "win_rate": 0.37,
+   "expectancy_r": -0.062,
+   "return_pct": -2.68,
+   "recent_r": -0.249,
+   "stress_r": -0.218,
+   "max_drawdown_pct": 6.01
+  },
+  "RECLTD": {
+   "qualified": false,
+   "trades": 47,
+   "win_rate": 0.468,
+   "expectancy_r": 0.055,
+   "return_pct": 2.54,
+   "recent_r": -0.052,
+   "stress_r": -0.123,
+   "max_drawdown_pct": 2.98
+  },
+  "RELIANCE": {
+   "qualified": false,
+   "trades": 36,
+   "win_rate": 0.389,
+   "expectancy_r": -0.043,
+   "return_pct": -1.53,
+   "recent_r": -0.086,
+   "stress_r": -0.188,
+   "max_drawdown_pct": 5.05
+  },
+  "RVNL": {
+   "qualified": true,
+   "trades": 40,
+   "win_rate": 0.575,
+   "expectancy_r": 0.362,
+   "return_pct": 14.14,
+   "recent_r": 0.727,
+   "stress_r": 0.18,
+   "max_drawdown_pct": 2.84
+  },
+  "SAGILITY": {
+   "qualified": false,
+   "trades": 51,
+   "win_rate": 0.431,
+   "expectancy_r": -0.077,
+   "return_pct": -3.82,
+   "recent_r": -0.203,
+   "stress_r": -0.23,
+   "max_drawdown_pct": 5.26
+  },
+  "SAIL": {
+   "qualified": false,
+   "trades": 34,
+   "win_rate": 0.588,
+   "expectancy_r": 0.104,
+   "return_pct": 3.4,
+   "recent_r": -0.03,
+   "stress_r": -0.085,
+   "max_drawdown_pct": 3.12
+  },
+  "SBICARD": {
+   "qualified": false,
+   "trades": 33,
+   "win_rate": 0.364,
+   "expectancy_r": -0.042,
+   "return_pct": -1.34,
+   "recent_r": -0.156,
+   "stress_r": -0.194,
+   "max_drawdown_pct": 4.78
+  },
+  "SBILIFE": {
+   "qualified": false,
+   "trades": 29,
+   "win_rate": 0.586,
+   "expectancy_r": 0.081,
+   "return_pct": 2.3,
+   "recent_r": 0.255,
+   "stress_r": -0.065,
+   "max_drawdown_pct": 3.29
+  },
+  "SBIN": {
+   "qualified": true,
+   "trades": 37,
+   "win_rate": 0.541,
+   "expectancy_r": 0.252,
+   "return_pct": 9.09,
+   "recent_r": 0.115,
+   "stress_r": 0.073,
+   "max_drawdown_pct": 2.44
+  },
+  "SHREECEM": {
+   "qualified": false,
+   "trades": 44,
+   "win_rate": 0.386,
+   "expectancy_r": -0.101,
+   "return_pct": -4.38,
+   "recent_r": -0.163,
+   "stress_r": -0.234,
+   "max_drawdown_pct": 8.19
+  },
+  "SHRIRAMFIN": {
+   "qualified": false,
+   "trades": 36,
+   "win_rate": 0.528,
+   "expectancy_r": 0.015,
+   "return_pct": 0.53,
+   "recent_r": -0.177,
+   "stress_r": -0.167,
+   "max_drawdown_pct": 4.41
+  },
+  "SIEMENS": {
+   "qualified": false,
+   "trades": 32,
+   "win_rate": 0.219,
+   "expectancy_r": -0.423,
+   "return_pct": -13.1,
+   "recent_r": -0.277,
+   "stress_r": -0.564,
+   "max_drawdown_pct": 13.2
+  },
+  "SOLARINDS": {
+   "qualified": false,
+   "trades": 34,
+   "win_rate": 0.382,
+   "expectancy_r": -0.049,
+   "return_pct": -1.62,
+   "recent_r": 0.111,
+   "stress_r": -0.202,
+   "max_drawdown_pct": 3.74
+  },
+  "SONACOMS": {
+   "qualified": false,
+   "trades": 41,
+   "win_rate": 0.415,
+   "expectancy_r": 0.059,
+   "return_pct": 2.32,
+   "recent_r": -0.056,
+   "stress_r": -0.085,
+   "max_drawdown_pct": 3.37
+  },
+  "SRF": {
+   "qualified": false,
+   "trades": 40,
+   "win_rate": 0.4,
+   "expectancy_r": -0.155,
+   "return_pct": -6.13,
+   "recent_r": 0.079,
+   "stress_r": -0.298,
+   "max_drawdown_pct": 7.47
+  },
+  "SUNPHARMA": {
+   "qualified": false,
+   "trades": 34,
+   "win_rate": 0.324,
+   "expectancy_r": -0.261,
+   "return_pct": -8.73,
+   "recent_r": -0.021,
+   "stress_r": -0.381,
+   "max_drawdown_pct": 10.21
+  },
+  "SUPREMEIND": {
+   "qualified": false,
+   "trades": 37,
+   "win_rate": 0.486,
+   "expectancy_r": -0.15,
+   "return_pct": -5.38,
+   "recent_r": -0.075,
+   "stress_r": -0.291,
+   "max_drawdown_pct": 7.26
+  },
+  "SUZLON": {
+   "qualified": false,
+   "trades": 40,
+   "win_rate": 0.575,
+   "expectancy_r": 0.123,
+   "return_pct": 4.81,
+   "recent_r": 0.156,
+   "stress_r": -0.023,
+   "max_drawdown_pct": 2.57
+  },
+  "SWIGGY": {
+   "qualified": false,
+   "trades": 45,
+   "win_rate": 0.444,
+   "expectancy_r": 0.169,
+   "return_pct": 7.37,
+   "recent_r": 0.128,
+   "stress_r": -0.021,
+   "max_drawdown_pct": 3.14
+  },
+  "SYRMA": {
+   "qualified": false,
+   "trades": 35,
+   "win_rate": 0.486,
+   "expectancy_r": 0.105,
+   "return_pct": 3.58,
+   "recent_r": -0.036,
+   "stress_r": -0.042,
+   "max_drawdown_pct": 2.69
+  },
+  "TATACONSUM": {
+   "qualified": false,
+   "trades": 42,
+   "win_rate": 0.452,
+   "expectancy_r": 0.075,
+   "return_pct": 3.08,
+   "recent_r": 0.09,
+   "stress_r": -0.078,
+   "max_drawdown_pct": 2.08
+  },
+  "TATAELXSI": {
+   "qualified": false,
+   "trades": 35,
+   "win_rate": 0.514,
+   "expectancy_r": 0.05,
+   "return_pct": 1.72,
+   "recent_r": 0.276,
+   "stress_r": -0.099,
+   "max_drawdown_pct": 5.19
+  },
+  "TATAPOWER": {
+   "qualified": false,
+   "trades": 39,
+   "win_rate": 0.487,
+   "expectancy_r": -0.035,
+   "return_pct": -1.34,
+   "recent_r": 0.341,
+   "stress_r": -0.174,
+   "max_drawdown_pct": 3.91
+  },
+  "TATASTEEL": {
+   "qualified": false,
+   "trades": 37,
+   "win_rate": 0.459,
+   "expectancy_r": 0.01,
+   "return_pct": 0.36,
+   "recent_r": -0.268,
+   "stress_r": -0.13,
+   "max_drawdown_pct": 3.34
+  },
+  "TCS": {
+   "qualified": false,
+   "trades": 38,
+   "win_rate": 0.474,
+   "expectancy_r": -0.001,
+   "return_pct": -0.02,
+   "recent_r": -0.159,
+   "stress_r": -0.15,
+   "max_drawdown_pct": 5.8
+  },
+  "TECHM": {
+   "qualified": false,
+   "trades": 28,
+   "win_rate": 0.464,
+   "expectancy_r": -0.049,
+   "return_pct": -1.3,
+   "recent_r": -0.13,
+   "stress_r": -0.198,
+   "max_drawdown_pct": 3.28
+  },
+  "TIINDIA": {
+   "qualified": false,
+   "trades": 35,
+   "win_rate": 0.486,
+   "expectancy_r": 0.081,
+   "return_pct": 2.77,
+   "recent_r": -0.235,
+   "stress_r": -0.136,
+   "max_drawdown_pct": 3.35
+  },
+  "TITAN": {
+   "qualified": false,
+   "trades": 42,
+   "win_rate": 0.524,
+   "expectancy_r": -0.015,
+   "return_pct": -0.61,
+   "recent_r": -0.137,
+   "stress_r": -0.176,
+   "max_drawdown_pct": 3.04
+  },
+  "TMPV": {
+   "qualified": false,
+   "trades": 43,
+   "win_rate": 0.442,
+   "expectancy_r": 0.106,
+   "return_pct": 4.43,
+   "recent_r": 0.146,
+   "stress_r": -0.001,
+   "max_drawdown_pct": 4.63
+  },
+  "TORNTPHARM": {
+   "qualified": false,
+   "trades": 33,
+   "win_rate": 0.333,
+   "expectancy_r": -0.076,
+   "return_pct": -2.45,
+   "recent_r": -0.085,
+   "stress_r": -0.265,
+   "max_drawdown_pct": 7.33
+  },
+  "TRENT": {
+   "qualified": false,
+   "trades": 35,
+   "win_rate": 0.457,
+   "expectancy_r": 0.064,
+   "return_pct": 2.18,
+   "recent_r": 0.084,
+   "stress_r": -0.11,
+   "max_drawdown_pct": 1.35
+  },
+  "TVSMOTOR": {
+   "qualified": false,
+   "trades": 41,
+   "win_rate": 0.415,
+   "expectancy_r": -0.044,
+   "return_pct": -1.75,
+   "recent_r": -0.193,
+   "stress_r": -0.201,
+   "max_drawdown_pct": 5.74
+  },
+  "UJJIVANSFB": {
+   "qualified": false,
+   "trades": 40,
+   "win_rate": 0.325,
+   "expectancy_r": -0.027,
+   "return_pct": -1.05,
+   "recent_r": -0.406,
+   "stress_r": -0.161,
+   "max_drawdown_pct": 5.75
+  },
+  "ULTRACEMCO": {
+   "qualified": false,
+   "trades": 40,
+   "win_rate": 0.675,
+   "expectancy_r": 0.137,
+   "return_pct": 5.4,
+   "recent_r": 0.198,
+   "stress_r": -0.015,
+   "max_drawdown_pct": 5.32
+  },
+  "UNIONBANK": {
+   "qualified": false,
+   "trades": 40,
+   "win_rate": 0.35,
+   "expectancy_r": -0.252,
+   "return_pct": -9.76,
+   "recent_r": -0.045,
+   "stress_r": -0.407,
+   "max_drawdown_pct": 11.65
+  },
+  "UNITDSPR": {
+   "qualified": false,
+   "trades": 34,
+   "win_rate": 0.559,
+   "expectancy_r": 0.095,
+   "return_pct": 3.16,
+   "recent_r": 0.137,
+   "stress_r": -0.088,
+   "max_drawdown_pct": 1.47
+  },
+  "UNOMINDA": {
+   "qualified": false,
+   "trades": 39,
+   "win_rate": 0.359,
+   "expectancy_r": 0.012,
+   "return_pct": 0.47,
+   "recent_r": -0.092,
+   "stress_r": -0.139,
+   "max_drawdown_pct": 3.54
+  },
+  "UPL": {
+   "qualified": false,
+   "trades": 46,
+   "win_rate": 0.457,
+   "expectancy_r": -0.069,
+   "return_pct": -3.07,
+   "recent_r": -0.363,
+   "stress_r": -0.209,
+   "max_drawdown_pct": 8.77
+  },
+  "VBL": {
+   "qualified": false,
+   "trades": 45,
+   "win_rate": 0.356,
+   "expectancy_r": -0.107,
+   "return_pct": -4.69,
+   "recent_r": -0.213,
+   "stress_r": -0.228,
+   "max_drawdown_pct": 6.73
+  },
+  "VEDL": {
+   "qualified": false,
+   "trades": 38,
+   "win_rate": 0.395,
+   "expectancy_r": -0.036,
+   "return_pct": -1.33,
+   "recent_r": -0.253,
+   "stress_r": -0.191,
+   "max_drawdown_pct": 2.69
+  },
+  "VMM": {
+   "qualified": false,
+   "trades": 39,
+   "win_rate": 0.487,
+   "expectancy_r": -0.018,
+   "return_pct": -0.67,
+   "recent_r": 0.002,
+   "stress_r": -0.17,
+   "max_drawdown_pct": 3.59
+  },
+  "VOLTAS": {
+   "qualified": false,
+   "trades": 38,
+   "win_rate": 0.368,
+   "expectancy_r": -0.065,
+   "return_pct": -2.42,
+   "recent_r": -0.195,
+   "stress_r": -0.219,
+   "max_drawdown_pct": 4.46
+  },
+  "WAAREEENER": {
+   "qualified": false,
+   "trades": 40,
+   "win_rate": 0.575,
+   "expectancy_r": 0.135,
+   "return_pct": 5.31,
+   "recent_r": -0.097,
+   "stress_r": -0.017,
+   "max_drawdown_pct": 4.34
+  },
+  "WIPRO": {
+   "qualified": false,
+   "trades": 32,
+   "win_rate": 0.594,
+   "expectancy_r": 0.036,
+   "return_pct": 1.13,
+   "recent_r": 0.109,
+   "stress_r": -0.129,
+   "max_drawdown_pct": 2.42
+  },
+  "YESBANK": {
+   "qualified": false,
+   "trades": 40,
+   "win_rate": 0.325,
+   "expectancy_r": -0.072,
+   "return_pct": -2.72,
+   "recent_r": 0.119,
+   "stress_r": -0.224,
+   "max_drawdown_pct": 4.18
+  },
+  "ZYDUSLIFE": {
+   "qualified": false,
+   "trades": 46,
+   "win_rate": 0.348,
+   "expectancy_r": -0.148,
+   "return_pct": -6.66,
+   "recent_r": -0.161,
+   "stress_r": -0.31,
+   "max_drawdown_pct": 9.32
+  }
+ },
+ "rank_mode": "movers",
+ "picker": {
+  "market": "IN",
+  "universe": [
+   "NIFTY",
+   "ADANIGREEN",
+   "BAJFINANCE",
+   "BANKINDIA",
+   "BPCL",
+   "COROMANDEL",
+   "DABUR",
+   "ENRIN",
+   "IRFC",
+   "KALYANKJIL",
+   "LAURUSLABS",
+   "MCX",
+   "MFSL",
+   "POLICYBZR",
+   "RVNL",
+   "SBIN"
+  ],
+  "days": 59,
+  "top_n": 3,
+  "movers_R": 36.89,
+  "movers_trades": 88,
+  "calmest_R": 14.36,
+  "calmest_trades": 124,
+  "blind_R": 26.11,
+  "best_mode": "movers"
+ }
+}

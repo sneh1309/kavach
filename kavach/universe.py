@@ -92,12 +92,21 @@ def _cache_path(market: str):
     return DATA_DIR / f"universe-{market}.json"
 
 
+def _read_path(market: str):
+    """This PC's own weekly test if it has one, else the starting copy shipped in kavach/seed/
+    (a fresh install can pick names straight away instead of waiting hours for the first test).
+    The seed is only ever read; the weekly refresh writes to data/, which git never tracks."""
+    from pathlib import Path
+    p = _cache_path(market)
+    return p if p.exists() else Path(__file__).parent / "seed" / f"universe-{market}.json"
+
+
 def scan_universe(market: str, refresh: bool = False, log=print) -> dict:
     """Backtest every candidate (~60 days). Qualified = enough trades, a real edge, positive on the
     most recent third of the days AND still positive with 3x slippage. Cached for a week."""
     p = _cache_path(market)
-    if p.exists() and not refresh:
-        d = json.loads(p.read_text(encoding="utf-8"))
+    if _read_path(market).exists() and not refresh:
+        d = json.loads(_read_path(market).read_text(encoding="utf-8"))
         if time.time() - d.get("ts", 0) < QUALIFY["max_age_days"] * 86400:
             return d
     from .angelone import scrip_master
@@ -141,7 +150,7 @@ def scan_universe(market: str, refresh: bool = False, log=print) -> dict:
 
 def rank_mode(market: str) -> str:
     """'movers' (biggest movers first) or 'calmest', whichever the weekly test found better here."""
-    p = _cache_path(market)
+    p = _read_path(market)
     return json.loads(p.read_text(encoding="utf-8")).get("rank_mode", "movers") if p.exists() else "movers"
 
 
@@ -158,7 +167,7 @@ def tradable(market: str) -> list[str]:
     names without a tested edge still trade, but on PAPER only. tested = only edge-passing names."""
     if str(auto_settings().get("universe", "all")) == "tested":
         return qualified(market)
-    p = _cache_path(market)
+    p = _read_path(market)
     if not p.exists():
         return qualified(market)
     d = json.loads(p.read_text(encoding="utf-8"))
@@ -166,7 +175,7 @@ def tradable(market: str) -> list[str]:
 
 
 def qualified(market: str) -> list[str]:
-    p = _cache_path(market)
+    p = _read_path(market)
     if not p.exists():
         return []
     d = json.loads(p.read_text(encoding="utf-8"))

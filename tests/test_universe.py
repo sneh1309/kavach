@@ -188,3 +188,15 @@ def test_names_per_market_can_differ(monkeypatch):
     assert uv.max_names("IN") == 3 and uv.max_names("US") == 2
     monkeypatch.setattr(uv, "auto_settings", lambda: {"max_underlyings": 2})
     assert uv.max_names("IN") == 2
+
+
+def test_fresh_install_reads_the_shipped_seed(tmp_path, monkeypatch):
+    """A new PC (empty data/) can pick names straight away from kavach/seed/, and the weekly
+    refresh writes to data/, never into the seed that git tracks."""
+    from kavach import config, universe as uv
+    monkeypatch.setattr(config, "DATA_DIR", tmp_path)
+    assert uv._read_path("US").parent.name == "seed"
+    assert uv.qualified("US") and uv.tradable("US")
+    assert uv._cache_path("US").parent == tmp_path
+    (tmp_path / "universe-US.json").write_text('{"ts": 0, "symbols": {"SPY": {"qualified": true}}}')
+    assert uv._read_path("US").parent == tmp_path and uv.qualified("US") == ["SPY"]
