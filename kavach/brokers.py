@@ -202,14 +202,43 @@ class IBKRBroker(Broker):
 TICKET_APPS = {"manual": "your app", "wealthsimple": "Wealthsimple", "webull": "Webull", "questrade": "Questrade"}
 
 
+FX_FALLBACK = {("CAD", "USD"): 0.70, ("USD", "CAD"): 1.35}   # conservative if the live rate fails
+
+
+def convert(amount: float, frm: str, to: str, fx=None) -> float:
+    """Money from one currency to another at the live rate (Yahoo, read-only)."""
+    if not frm or not to or frm == to:
+        return amount
+    try:
+        if fx is None:
+            import yfinance as yf
+            fx = lambda a, b: float(yf.Ticker(f"{a}{b}=X").fast_info["last_price"])
+        rate = fx(frm, to)
+        if not rate or rate <= 0:
+            raise ValueError("no rate")
+    except Exception:
+        rate = FX_FALLBACK.get((frm, to))
+        if rate is None:
+            raise
+    return round(amount * rate, 2)
+
+
 class ManualBroker(Broker):
     """Never touches your brokerage. Sends you an order ticket to enter yourself."""
     name = "manual"
 
-    def __init__(self, equity: float | None = None, app: str = "manual"):
+    def __init__(self, equity: float | None = None, app: str = "manual", market: str | None = None, fx=None):
         self.app = TICKET_APPS.get(app, "your app")
         self.name = app if app in TICKET_APPS else "manual"
-        self.equity = equity or float(get_secret("MANUAL_ACCOUNT_EQUITY", "10000"))
+        # ticket account balance: config manual_account_equity (e.g. a small live test), else the
+        # secret set in `kavach setup`, else 10,000
+        base = equity or float(settings().get("manual_account_equity")
+                               or get_secret("MANUAL_ACCOUNT_EQUITY", "") or 10000)
+        # The ticket account's balance is in its own currency (Webull/Wealthsimple Canada: CAD);
+        # a US stock is sized in USD, so convert - otherwise CAD 500 would be treated as USD 500.
+        acct_cur = str(settings().get("manual_account_currency", "") or "").upper()
+        trade_cur = {"US": "USD", "CA": "CAD", "IN": "INR"}.get(market or "", "")
+        self.equity = convert(base, acct_cur, trade_cur, fx) if acct_cur and trade_cur else base
 
     def account(self) -> Account:
         from .journal import trades_today
@@ -318,7 +347,7 @@ def get_broker(symbol: str | None = None) -> Broker:
     if is_manual(market if symbol else None) or (not symbol and cfg["broker"] in TICKET_APPS):
         app = "manual" if cfg["mode"] == "manual" else (
             cfg.get("broker_by_market", {}).get(market, cfg["broker"]) if symbol else cfg["broker"])
-        return ManualBroker(app=app)    # never logs into the brokerage: order tickets only
+        return ManualBroker(app=app, market=market if symbol else None)   # tickets only, never logs in
     name = cfg.get("broker_by_market", {}).get(market, cfg["broker"]) if symbol else cfg["broker"]
     no_alpaca_keys = not (get_secret("ALPACA_API_KEY") and get_secret("ALPACA_SECRET_KEY"))
     if cfg["mode"] == "paper" and (name == "angelone" or (name == "alpaca" and no_alpaca_keys)):

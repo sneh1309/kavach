@@ -279,7 +279,9 @@ def test_paper_spread_fills_at_worst_case_price():
 
 def test_manage_only_touches_its_own_market(monkeypatch):
     from kavach.brokers import PaperBroker
+    from kavach.config import settings
     from kavach.exits import manage
+    monkeypatch.setitem(settings(), "broker_by_market", {"IN": "angelone"})   # US = automatic here
     b = PaperBroker("US")
     monkeypatch.setattr(b, "last_price", lambda s: 50.0)
     base = {"kind": "stock", "side": "buy", "entry": 100.0, "stop": 95.0, "target": 110.0, "filled": True}
@@ -323,3 +325,15 @@ def test_wealthsimple_market_gets_tickets_while_angel_one_stays_automatic(monkey
     tid = journal.open_trades()[0][0]
     m.main(["closed", str(tid), "91.5"])
     assert journal.open_trades() == []
+
+
+def test_cad_ticket_account_is_sized_in_usd_for_us_stocks(monkeypatch):
+    from kavach import brokers
+    from kavach.config import settings
+    monkeypatch.setitem(settings(), "manual_account_currency", "CAD")
+    us = brokers.ManualBroker(500, "webull", "US", fx=lambda a, b: 0.72)
+    ca = brokers.ManualBroker(500, "webull", "CA", fx=lambda a, b: 0.72)
+    assert us.account().equity == 360.0 and ca.account().equity == 500
+    def down(a, b):
+        raise RuntimeError("offline")
+    assert brokers.ManualBroker(500, "webull", "US", fx=down).account().equity == 350.0   # conservative
