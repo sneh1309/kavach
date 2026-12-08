@@ -61,3 +61,39 @@ def test_ibkr_refuses_unlisted_contract():
     assert not ok and "not a listed" in why
     with pytest.raises(RuntimeError):
         ex._contract(c)
+
+
+def _angel(resp, ltp=5.0, raise_depth=False):
+    import types
+    from kavach.autopilot import AngelExecutor
+
+    def md(mode, tokens):
+        if raise_depth:
+            raise RuntimeError("depth down")
+        return resp
+    ex = AngelExecutor.__new__(AngelExecutor)
+    ex.cfg = {}
+    ex.api = types.SimpleNamespace(getMarketData=md,
+                                   ltpData=lambda e, s, t: {"status": True, "data": {"ltp": ltp}})
+    return ex
+
+
+def _depth(bid, ask):
+    return {"status": True, "data": {"fetched": [{"symbolToken": "123", "depth": {
+        "buy": [{"price": bid, "quantity": 75}], "sell": [{"price": ask, "quantity": 75}]}}]}}
+
+
+def test_angel_verify_checks_the_real_spread(monkeypatch):
+    import datetime as dt
+    import kavach.angelone as ao
+    from kavach.autotrader import Contract
+    monkeypatch.setattr(ao, "_call", lambda f, *a, **k: f(*a, **k))
+    c = Contract("NIFTY09DEC2625800CE", "123", dt.date(2026, 12, 9), 25800.0, "CE", 75)
+    assert _angel(_depth(101.0, 102.5)).verify(c)[0]                     # tight NIFTY option: buy
+    ok, why = _angel(_depth(3.0, 9.0)).verify(c)                          # 100% spread: skip
+    assert not ok and "spread" in why
+    assert not _angel(_depth(0, 9.0)).verify(c)[0]                        # nobody bidding: skip
+    ok, why = _angel(None, raise_depth=True).verify(c)                    # depth call failed: last price fallback
+    assert ok and "spread unchecked" in why
+    assert not _angel(None, ltp=0, raise_depth=True).verify(c)[0]        # and no price at all: skip
+    assert not _angel(_depth(1, 2)).verify(Contract("X", "", dt.date(2026, 12, 9), 1.0, "CE", 1))[0]  # no token

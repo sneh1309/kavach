@@ -78,14 +78,30 @@ class AngelExecutor:
         self.sl_orders[trade_id] = ref
 
     def verify(self, c: Contract) -> tuple[bool, str]:
-        """Before every buy: the contract must be in Angel's instrument list (token) and trading (price > 0)."""
+        """Before every buy: the contract must be in Angel's instrument list (token), and its live market
+        depth (official getMarketData FULL) must show a bid and an ask no wider apart than max_spread_pct.
+        If Angel returns no depth for it, fall back to last price > 0 and say the spread was unchecked."""
+        from .angelone import _best, _call
+        from .autotrader import quote_ok
         if not c.token:
             return False, "no Angel One instrument token - not a listed contract"
+        try:
+            resp = _call(self.api.getMarketData, "FULL", {c.exchange: [str(c.token)]})
+            fetched = ((resp or {}).get("data") or {}).get("fetched") or []
+            q = next((x for x in fetched if str(x.get("symbolToken")) == str(c.token)), None)
+        except Exception as e:
+            q, why = None, str(e)
+        else:
+            why = "no market depth returned"
+        if q is not None and q.get("depth") is not None:
+            return quote_ok(_best(q["depth"], "buy"), _best(q["depth"], "sell"), self.cfg.get("max_spread_pct", 25.0))
         try:
             px = self.ltp(c)
         except Exception as e:
             return False, f"Angel One quote failed: {e}"
-        return (px > 0), (f"last price {px}" if px > 0 else "no last price - contract not trading")
+        if px <= 0:
+            return False, "no last price - contract not trading"
+        return True, f"last price {px} (spread unchecked: {why})"
 
     def ltp(self, c: Contract) -> float:
         from .angelone import _call
