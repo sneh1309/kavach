@@ -204,6 +204,21 @@ def historical_expiry(day: dt.date, rules: dict, min_days: int) -> dt.date:
         d = nxt
 
 
+def snap_to_listed(c: Contract, underlying: str, expiries: list[dt.date], strikes_for) -> Contract:
+    """Live US trading: move a rule-built contract onto one the exchange really lists. Expiry = the nearest
+    listed one on/after the wanted date (many names only have monthlies); strike = nearest listed strike for
+    that expiry (spacing is $1, $2.50, $5...). `strikes_for(expiry) -> list[float]`. Pure (tested).
+    Returns the contract unchanged when the chain is unknown (offline), so trading never stops on a data gap."""
+    later = sorted(e for e in expiries if e >= c.expiry)
+    if not later:
+        return c
+    exp = later[0]
+    ks = strikes_for(exp) or []
+    k = min(ks, key=lambda s: (abs(s - c.strike), s)) if ks else c.strike
+    sym = f"{underlying}{exp:%y%m%d}{'C' if c.kind == 'CE' else 'P'}{int(round(k * 1000)):08d}"
+    return Contract(sym, c.token, exp, float(k), c.kind, c.lot, c.exchange, c.market)
+
+
 def synthetic_contract(rules: dict, underlying: str, spot: float, kind: str, day: dt.date,
                        min_days: int = 1, strike_offset: int = 0) -> Contract:
     """For REPLAY of past days only: the contract that existed then (exchange holidays ignored)."""

@@ -17,7 +17,7 @@ import time
 from . import journal, safety
 from .autotrader import (IST, INDEX_LIKE, MARKETS, Contract, hv_iv, yahoo_symbol, DayEngine, PaperExecutor, backtest,
                          contract_rules, defaults_for, hm, load_history, proxy_volumes, market_for, model_premium,
-                         synthetic_contract)
+                         synthetic_contract, snap_to_listed)
 from .config import live_trading_allowed, settings
 from .notify import notify
 
@@ -265,6 +265,28 @@ def underlying_price(und: str, bars: list[dict], fetch=None, now: dt.datetime | 
         raise
 
 
+def listed_chain(und: str) -> dict:
+    """The option expiries and strikes the exchange really lists today (Yahoo). Strikes are fetched once per
+    expiry and cached. Any data error -> empty chain, and snap_to_listed keeps the rule-built contract."""
+    try:
+        import yfinance as yf
+        t = yf.Ticker(yahoo_symbol(und))
+        expiries = [dt.date.fromisoformat(e) for e in t.options]
+    except Exception:
+        return {"expiries": [], "strikes": lambda e, kind: []}
+    cache: dict = {}
+
+    def strikes(e, kind):
+        if (e, kind) not in cache:
+            try:
+                ch = t.option_chain(e.isoformat())
+                cache[(e, kind)] = sorted(float(k) for k in (ch.calls if kind == "CE" else ch.puts)["strike"])
+            except Exception:
+                cache[(e, kind)] = []
+        return cache[(e, kind)]
+    return {"expiries": expiries, "strikes": strikes}
+
+
 def pos_to_dict(p, executor=None) -> dict:
     return {"contract": {**p.contract.__dict__, "expiry": p.contract.expiry.isoformat()},
             "lots": p.lots, "entry": p.entry, "stop": p.stop, "target": p.target,
@@ -438,8 +460,10 @@ def run_session(force_paper: bool = False, underlying: str | None = None) -> Non
     chooser = None
     if market == "US":       # US contracts are built from the exchange's rules (daily expiries, $1 strikes)
         rules = contract_rules([], und)
-        chooser = lambda spot, kind, d: synthetic_contract(rules, und, spot, kind, d,
-                                                           cfg["min_days_to_expiry"], cfg["strike_offset"])
+        chain = listed_chain(und)
+        chooser = lambda spot, kind, d: snap_to_listed(
+            synthetic_contract(rules, und, spot, kind, d, cfg["min_days_to_expiry"], cfg["strike_offset"]),
+            und, chain["expiries"], lambda e: chain["strikes"](e, kind))
     eng = DayEngine(cfg, master, pricer, executor, say, chooser=chooser, macro=macro,
                     news=news.get("score", 0), news_conf=news.get("confidence", 0))
     members = group_members(market)
