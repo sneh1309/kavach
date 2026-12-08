@@ -145,12 +145,14 @@ function makeChart(){
   e50=chart.addLineSeries({color:"#4263eb",lineWidth:2,priceLineVisible:false,lastValueVisible:false});
 }
 async function loadBars(fit){
-  const d=await api(`/api/bars?symbol=${sym}&interval=${interval}`);
+  const want=sym, iv=interval;
+  const d=await api(`/api/bars?symbol=${want}&interval=${iv}`);
+  if(want!==sym||iv!==interval) return;   // the user switched symbol/timeframe meanwhile: drop this stale reply
   // chart times in New York local for the axis labels
   candles.setData(d.bars); e20.setData(d.ema20); e50.setData(d.ema50);
   if(fit) chart.timeScale().fitContent();
   applyMarkers();
-  if(d.bars.length) prevClose[sym]=prevClose[sym]??d.bars[0].open;
+  if(d.bars.length) prevClose[want]=prevClose[want]??d.bars[0].open;
 }
 let bounds=null;   // keep stop/target inside the visible price range
 function drawLines(trades){
