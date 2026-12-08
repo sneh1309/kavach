@@ -297,6 +297,60 @@ def batch_histories(names: list[str], market: str, period: str = "15d") -> dict:
     return out
 
 
+# A name trading below 0.8x its usual opening volume is skipped. Tested 8 Dec 2026 on 59 days (top 2 movers):
+# US +16.8R -> +18.7R, India 19.0R -> 18.7R (no real change); stricter floors (1.0x, 1.2x) did WORSE.
+MIN_RVOL = 0.8
+
+
+def options_liquid(und: str, min_days: int = 1, max_spread_pct: float = 25.0) -> tuple[bool, str]:
+    """US/Canada: are this name's near-the-money options really trading? Both the call and the put
+    nearest the stock price (first expiry at least `min_days` out) must quote a live bid and ask
+    within `max_spread_pct`. 8 Dec: CP's put was bid 0.30 / ask 2.05 - it was picked anyway and hit
+    its stop. If the chain can't be read, the name is allowed (the pre-buy check still guards entries)."""
+    from .autopilot import listed_chain
+    from .autotrader import quote_ok
+    from .data import live_price
+    try:
+        spot = float(live_price(und))
+    except Exception:
+        return True, "price unavailable - options unchecked"
+    ch = listed_chain(und, max_spread_pct)
+    soon = [e for e in ch["expiries"] if (e - dt.date.today()).days >= min_days]
+    if not soon:
+        return True, "option chain unavailable - unchecked"
+    exp = soon[0]
+    for kind in ("CE", "PE"):
+        ks = ch["strikes"](exp, kind, liquid=False)
+        if not ks:
+            return True, "option chain unavailable - unchecked"
+        k = min(ks, key=lambda x: abs(x - spot))
+        from .autotrader import Contract
+        ok, why = ch["verify"](Contract(f"{und}", "", exp, float(k), kind, 100, "OPRA", "US"))
+        if not ok:
+            return False, f"{'call' if kind == 'CE' else 'put'} {k:g} {exp:%d %b}: {why}"
+    return True, "options trading"
+
+
+def choose_picks(ranked: list[dict], n: int, liquid, log=print) -> list[str]:
+    """Top `n` affordable names whose volume is at least MIN_RVOL of normal and whose options really trade.
+    `liquid(und) -> (ok, why)`. Pure apart from `liquid` (tested)."""
+    picks = []
+    for r in ranked:
+        if len(picks) >= n:
+            break
+        if not r["affordable"]:
+            continue
+        if r.get("rvol", 1.0) < MIN_RVOL:
+            log(f"  skip {r['underlying']}: volume {r['rvol']}x of normal (need {MIN_RVOL}x)")
+            continue
+        ok, why = liquid(r["underlying"])
+        if not ok:
+            log(f"  skip {r['underlying']}: options too thin to trade ({why})")
+            continue
+        picks.append(r["underlying"])
+    return picks
+
+
 # ------------------------------------------------------------------------------ honest check of the picker
 def picker_backtest(market: str, top_n: int = 2, log=print) -> dict:
     """Does picking today's biggest movers beat trading the same tested names blindly?
@@ -398,7 +452,8 @@ def run_auto(market: str, force_paper: bool = False) -> None:
         say(f"  {r['underlying']:<6}{' CA ' if r['underlying'] in CANADA_DUAL else '    '}{'EDGE ' if r['tested_edge'] else 'paper'} move score {r['score']:.2f} (gap {r['gap_adr']} / range {r['range_adr']}"
             f" daily ranges, volume {r['rvol']}x) - 1 lot risks {cur}{r['one_lot_risk']:,.0f}"
             + ("" if r["affordable"] else " - TOO BIG for your balance"))
-    picks = [r["underlying"] for r in ranked if r["affordable"]][:max_names(market)]
+    liquid = (lambda u: options_liquid(u)) if market == "US" else (lambda u: (True, "checked at entry"))
+    picks = choose_picks(ranked, max_names(market), liquid, log=say)
     if not picks:
         say("nothing affordable is moving enough - no trades today")
         return

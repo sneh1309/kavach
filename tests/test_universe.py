@@ -224,3 +224,18 @@ def test_auto_pick_restart_keeps_todays_names(monkeypatch):
     monkeypatch.setattr(uv, "_trade_picks", lambda m, picks, fp, now, say: got.update(picks=picks))
     uv.run_auto("US", force_paper=True)
     assert got["picks"] == ["OTEX", "BN"]
+
+
+def test_picker_skips_thin_volume_and_untradable_options():
+    from kavach import universe as uv
+    ranked = [{"underlying": "CP", "affordable": True, "rvol": 1.28},      # moving, but options don't trade
+              {"underlying": "TECK", "affordable": True, "rvol": 0.49},    # dead volume
+              {"underlying": "BIG", "affordable": False, "rvol": 2.0},     # can't afford
+              {"underlying": "UBER", "affordable": True, "rvol": 1.33},
+              {"underlying": "BAC", "affordable": True, "rvol": 2.06},
+              {"underlying": "NFLX", "affordable": True, "rvol": 0.95}]
+    thin = {"CP": (False, "put 92.5: spread 149%")}
+    logs = []
+    picks = uv.choose_picks(ranked, 2, lambda u: thin.get(u, (True, "ok")), log=logs.append)
+    assert picks == ["UBER", "BAC"]
+    assert any("CP" in m and "too thin" in m for m in logs) and any("TECK" in m and "volume" in m for m in logs)
