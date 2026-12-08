@@ -77,6 +77,16 @@ class AngelExecutor:
     def restore_sl(self, trade_id, ref) -> None:
         self.sl_orders[trade_id] = ref
 
+    def verify(self, c: Contract) -> tuple[bool, str]:
+        """Before every buy: the contract must be in Angel's instrument list (token) and trading (price > 0)."""
+        if not c.token:
+            return False, "no Angel One instrument token - not a listed contract"
+        try:
+            px = self.ltp(c)
+        except Exception as e:
+            return False, f"Angel One quote failed: {e}"
+        return (px > 0), (f"last price {px}" if px > 0 else "no last price - contract not trading")
+
     def ltp(self, c: Contract) -> float:
         from .angelone import _call
         d = _call(self.api.ltpData, c.exchange, c.symbol, c.token).get("data") or {}
@@ -265,26 +275,50 @@ def underlying_price(und: str, bars: list[dict], fetch=None, now: dt.datetime | 
         raise
 
 
-def listed_chain(und: str) -> dict:
-    """The option expiries and strikes the exchange really lists today (Yahoo). Strikes are fetched once per
-    expiry and cached. Any data error -> empty chain, and snap_to_listed keeps the rule-built contract."""
+def listed_chain(und: str, max_spread_pct: float = 25.0) -> dict:
+    """The option expiries and strikes the exchange really lists today (Yahoo), with their quotes.
+    `strikes(e, kind)` prefers strikes quoting a live, tight market (so the picker lands on a contract that
+    actually trades); when Yahoo shows no quotes at all it returns every listed strike. `verify(c)` is the
+    paper twin of the broker's pre-buy check. Any data error -> empty chain; snap_to_listed then keeps the
+    rule-built contract and verify lets it through (marked unchecked)."""
+    from .autotrader import quote_ok
+    empty = {"expiries": [], "strikes": lambda e, kind, liquid=True: [], "verify": lambda c: (True, "chain unavailable - unchecked")}
     try:
         import yfinance as yf
         t = yf.Ticker(yahoo_symbol(und))
         expiries = [dt.date.fromisoformat(e) for e in t.options]
     except Exception:
-        return {"expiries": [], "strikes": lambda e, kind: []}
+        return empty
     cache: dict = {}
 
-    def strikes(e, kind):
+    def rows(e, kind):
         if (e, kind) not in cache:
             try:
                 ch = t.option_chain(e.isoformat())
-                cache[(e, kind)] = sorted(float(k) for k in (ch.calls if kind == "CE" else ch.puts)["strike"])
+                df = ch.calls if kind == "CE" else ch.puts
+                cache[(e, kind)] = {float(r.strike): (float(r.bid or 0), float(r.ask or 0)) for r in df.itertuples()}
             except Exception:
-                cache[(e, kind)] = []
+                cache[(e, kind)] = {}
         return cache[(e, kind)]
-    return {"expiries": expiries, "strikes": strikes}
+
+    def strikes(e, kind, liquid=True):
+        q = rows(e, kind)
+        if not liquid or not any(b > 0 and a > 0 for b, a in q.values()):
+            return sorted(q)                                   # no quotes (data gap): every listed strike
+        return sorted(k for k, (b, a) in q.items() if quote_ok(b, a, max_spread_pct)[0])
+
+    def verify(c):
+        q = rows(c.expiry, c.kind)
+        if not q:
+            if expiries and c.expiry not in expiries:
+                return False, f"{c.expiry} is not a listed expiry"
+            return True, "chain unavailable - unchecked"
+        if c.strike not in q:
+            return False, f"strike {c.strike} is not listed for {c.expiry}"
+        if not any(b > 0 and a > 0 for b, a in q.values()):
+            return True, "listed (Yahoo shows no quotes right now - unchecked)"
+        return quote_ok(*q[c.strike], max_spread_pct)
+    return {"expiries": expiries, "strikes": strikes, "verify": verify}
 
 
 def pos_to_dict(p, executor=None) -> dict:
@@ -460,10 +494,19 @@ def run_session(force_paper: bool = False, underlying: str | None = None) -> Non
     chooser = None
     if market == "US":       # US contracts are built from the exchange's rules (daily expiries, $1 strikes)
         rules = contract_rules([], und)
-        chain = listed_chain(und)
-        chooser = lambda spot, kind, d: snap_to_listed(
-            synthetic_contract(rules, und, spot, kind, d, cfg["min_days_to_expiry"], cfg["strike_offset"]),
-            und, chain["expiries"], lambda e: chain["strikes"](e, kind))
+        chain = listed_chain(und, cfg.get("max_spread_pct", 25.0))
+        if not getattr(executor, "verify", None):            # paper: same pre-buy check, from Yahoo's chain
+            executor.verify = chain["verify"]
+
+        def chooser(spot, kind, d):
+            """Real listed contract: the nearest near-the-money strike that is quoting a tight market; if none
+            is, the nearest listed one (the pre-buy check then skips it and says why)."""
+            raw = synthetic_contract(rules, und, spot, kind, d, cfg["min_days_to_expiry"], cfg["strike_offset"])
+            c = snap_to_listed(raw, und, chain["expiries"], lambda e: chain["strikes"](e, kind))
+            listed = chain["strikes"](c.expiry, kind, liquid=False)
+            if listed and c.strike not in listed:
+                c = snap_to_listed(raw, und, chain["expiries"], lambda e: chain["strikes"](e, kind, liquid=False))
+            return c
     eng = DayEngine(cfg, master, pricer, executor, say, chooser=chooser, macro=macro,
                     news=news.get("score", 0), news_conf=news.get("confidence", 0))
     members = group_members(market)

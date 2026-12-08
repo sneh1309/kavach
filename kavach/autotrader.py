@@ -204,6 +204,24 @@ def historical_expiry(day: dt.date, rules: dict, min_days: int) -> dt.date:
         d = nxt
 
 
+def quote_ok(bid, ask, max_spread_pct: float = 25.0) -> tuple[bool, str]:
+    """Is this option really trading right now? Needs a live bid and ask, and a spread no wider than
+    `max_spread_pct` of the mid price (wide spreads mean the fill would be far from the modelled price).
+    Pure (tested)."""
+    try:
+        bid, ask = float(bid or 0), float(ask or 0)
+    except (TypeError, ValueError):
+        return False, "no quote"
+    if bid != bid or ask != ask or bid <= 0 or ask <= 0:
+        return False, f"no live bid/ask (bid {bid}, ask {ask})"
+    if ask < bid:
+        return False, f"crossed quote (bid {bid}, ask {ask})"
+    spread = (ask - bid) / ((ask + bid) / 2) * 100
+    if spread > max_spread_pct:
+        return False, f"bid/ask spread {spread:.0f}% is wider than {max_spread_pct:.0f}% (bid {bid}, ask {ask})"
+    return True, f"bid {bid} / ask {ask} (spread {spread:.0f}%)"
+
+
 def snap_to_listed(c: Contract, underlying: str, expiries: list[dt.date], strikes_for) -> Contract:
     """Live US trading: move a rule-built contract onto one the exchange really lists. Expiry = the nearest
     listed one on/after the wanted date (many names only have monthlies); strike = nearest listed strike for
@@ -213,7 +231,7 @@ def snap_to_listed(c: Contract, underlying: str, expiries: list[dt.date], strike
     if not later:
         return c
     exp = later[0]
-    ks = strikes_for(exp) or []
+    ks = [s for s in (strikes_for(exp) or []) if abs(s - c.strike) <= c.strike * 0.05]   # stay near the money
     k = min(ks, key=lambda s: (abs(s - c.strike), s)) if ks else c.strike
     sym = f"{underlying}{exp:%y%m%d}{'C' if c.kind == 'CE' else 'P'}{int(round(k * 1000)):08d}"
     return Contract(sym, c.token, exp, float(k), c.kind, c.lot, c.exchange, c.market)
@@ -528,6 +546,12 @@ class DayEngine:
                 why = f"open-risk budget used up ({cur}{max(room, 0):,.0f} left, 1 lot needs {cur}{risk_per_lot:,.0f})"
             self.log(now, f"{c.symbol}: {why} - skip")
             return
+        verify = getattr(self.executor, "verify", None)       # live/paper: is this exact contract real and trading?
+        if verify:
+            ok, why = verify(c)
+            if not ok:
+                self.log(now, f"{c.symbol}: contract check failed - {why} - skip (nothing bought)")
+                return
         fill, tid = self.executor.open(c, lots, prem, "; ".join(s.reasons))
         p = Position(c, lots, fill, round(fill * (1 - self.cfg["stop_loss_pct"] / 100), 2),
                      round(fill * (1 + self.cfg["target_pct"] / 100), 2), now, peak=fill, trade_id=tid)

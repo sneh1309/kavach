@@ -29,10 +29,12 @@ class FakeIB:
         self.placed, self.cancelled, self.trades = [], [], {}
 
     def qualifyContracts(self, *c):
+        for x in c:                       # like ib_async: a found contract gets IBKR's id filled in
+            x.conId = 1
         return c
 
     def reqTickers(self, c):
-        return [NS(marketPrice=lambda: self.price, close=self.price)]
+        return [NS(marketPrice=lambda: self.price, close=self.price, bid=self.price * 0.97, ask=self.price * 1.03)]
 
     def placeOrder(self, contract, order):
         if order.orderId in self.trades:                       # modify
@@ -138,3 +140,13 @@ def test_overnight_stop_is_found_again_next_morning():
     ex2 = ibkr_exec.IBKRExecutor(CFG, ib=ib, orders=ORDERS, make_option=lambda c: c)
     ex2.restore_sl(tid, ref)
     assert ex2.sl_orders[tid].order.orderId == ref and ib.placed[1][4] == "GTC"
+
+
+def test_verify_passes_a_listed_quoting_contract_and_rejects_a_dead_one():
+    ex, ib = make()
+    c = C
+    ok, why = ex.verify(c)
+    assert ok, why
+    ib.price = 0                                    # no market: bid/ask 0
+    ex._contracts.clear()
+    assert not ex.verify(c)[0]

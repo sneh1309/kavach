@@ -63,8 +63,20 @@ class IBKRExecutor:
         if c.symbol not in self._contracts:
             oc = self.make_option(c)
             self.ib.qualifyContracts(oc)
+            if not getattr(oc, "conId", 0):            # IBKR doesn't list it: never send an order for it
+                raise RuntimeError(f"{c.symbol} is not a listed IBKR contract")
             self._contracts[c.symbol] = oc
         return self._contracts[c.symbol]
+
+    def verify(self, c) -> tuple[bool, str]:
+        """Before every buy: the exact contract must exist at IBKR and be quoting a live, tight market."""
+        from .autotrader import quote_ok
+        try:
+            oc = self._contract(c)
+            t = self.ib.reqTickers(oc)[0]
+        except Exception as e:
+            return False, str(e)
+        return quote_ok(getattr(t, "bid", 0), getattr(t, "ask", 0), self.cfg.get("max_spread_pct", 25.0))
 
     def ltp(self, c) -> float:
         t = self.ib.reqTickers(self._contract(c))[0]
