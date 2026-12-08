@@ -167,6 +167,40 @@ async def autopilot_sessions():
     return await run_in_threadpool(lambda: cached("ap:sessions", 10, run))
 
 
+def _live_marks(und: str, mkt: str, day) -> dict:
+    """Open Autopilot positions with their live value, priced exactly like the paper session does
+    (Black-Scholes; a stock uses its own 20-day volatility, never below the market VIX)."""
+    import yfinance as yf
+
+    from .autopilot import intraday_key, pos_from_dict
+    from .autotrader import INDEX_LIKE, MARKETS, hv_iv, model_premium, yahoo_symbol
+    snap = journal.state_get(intraday_key(mkt, und, day)) or {}
+    held = snap.get("positions") or []
+    if not held:
+        return {}
+    prof = MARKETS[mkt]
+
+    def iv():
+        v = float(yf.Ticker(prof["vix"]).fast_info["last_price"])
+        if und in INDEX_LIKE:
+            return v / 100
+        closes = [float(x) for x in yf.Ticker(yahoo_symbol(und)).history(period="3mo")["Close"]]
+        return hv_iv(closes, v) / 100
+    try:
+        spot = float(live_price(yahoo_symbol(und)))
+        vol = cached(f"iv:{und}", 300, iv)
+    except Exception:
+        return {}
+    now = dt.datetime.now(prof["tz"])
+    out = {}
+    for h in held:
+        p = pos_from_dict(h)
+        mark = round(model_premium(p.contract, spot, now, vol, prof["risk_free"]), 2)
+        out[p.trade_id] = {"mark": mark, "stop": p.stop, "target": p.target, "spot": round(spot, 2),
+                           "unrealized": round((mark - p.entry) * p.qty, 2)}
+    return out
+
+
 @app.get("/api/autopilot")
 async def autopilot(underlying: str = "SPY"):
     """Today's Autopilot session for one underlying: decisions, chart markers, trades, day P&L."""
@@ -191,10 +225,15 @@ async def autopilot(underlying: str = "SPY"):
             rows.append({"id": r["id"], "symbol": r["symbol"], "qty": r["qty"], "kind": c.get("kind"),
                          "entry": p.get("entry"), "exit": p.get("exit_price"), "pnl": pnl,
                          "status": r["status"], "reason": p.get("reason", "")})
+        marks = _live_marks(und, mkt, day)
+        for r in rows:
+            if r["status"] != "closed" and r["id"] in marks:
+                r.update(marks[r["id"]])
         return {"underlying": und, "market": mkt, "currency": prof["currency"], "day": day.isoformat(),
                 "status": session_status(mkt, und, day),
                 "events": ev[-80:], "trades": rows,
-                "day_pnl": round(sum(r["pnl"] or 0 for r in rows), 2)}
+                "day_pnl": round(sum(r["pnl"] or 0 for r in rows), 2),
+                "open_pnl": round(sum(r.get("unrealized") or 0 for r in rows if r["status"] != "closed"), 2)}
     return await run_in_threadpool(lambda: cached(f"ap:{und}", 5, run))
 
 

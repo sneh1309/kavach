@@ -179,10 +179,12 @@ async function autopilot(){
     $("#apstate").className="pill "+(a.status==="running"?"open":"closed");
     $("#apstate").style.cssText=a.status==="stopped"?"background:var(--bad-soft);color:var(--bad)":"";
     $("#apstate").textContent=lab;
-    $("#appnl").innerHTML=a.trades.length?`<span class="${a.day_pnl>=0?"up":"down"}">${fmt(a.day_pnl)}</span>`:"-";
+    const op=a.open_pnl||0, hasOpen=a.trades.some(t=>t.status!=="closed"&&t.mark!=null);
+    $("#appnl").innerHTML=a.trades.length?`<span class="${a.day_pnl>=0?"up":"down"}">${fmt(a.day_pnl)}</span>`
+      +(hasOpen?` <span style="font-size:.7em" class="${op>=0?"up":"down"}" title="open trades, valued now (paper model)">open ${op>=0?"+":""}${fmt(op)}</span>`:""):"-";
     $("#aptrades").innerHTML=a.trades.length?a.trades.map(t=>`<tr><td><b>${esc(t.symbol)}</b> <span class="tag" style="background:${t.kind==="CE"||t.kind==="C"?"var(--good-soft);color:var(--good)":"var(--bad-soft);color:var(--bad)"}">${t.kind==="CE"||t.kind==="C"?"CALL":"PUT"}</span></td>
-      <td class="n">${t.qty}</td><td class="n">${t.entry!=null?t.entry.toFixed(2):"-"}</td><td class="n">${t.exit!=null?t.exit.toFixed(2):"-"}</td>
-      <td class="n ${t.pnl>=0?"up":"down"}">${t.pnl!=null?fmt(t.pnl):"open"}</td><td title="${esc(t.reason)}">${t.status==="closed"?esc(t.reason||"closed"):'<span class="tag" style="background:var(--good-soft);color:var(--good)">open</span>'}</td></tr>`).join("")
+      <td class="n">${t.qty}</td><td class="n">${t.entry!=null?t.entry.toFixed(2):"-"}</td><td class="n">${t.exit!=null?t.exit.toFixed(2):t.mark!=null?`<span title="value now (paper model)">now ${t.mark.toFixed(2)}</span>`:"-"}</td>
+      <td class="n ${(t.pnl??t.unrealized??0)>=0?"up":"down"}">${t.pnl!=null?fmt(t.pnl):t.unrealized!=null?`${fmt(t.unrealized)} <small>live</small>`:"open"}</td><td title="${esc(t.reason)}">${t.status==="closed"?esc(t.reason||"closed"):'<span class="tag" style="background:var(--good-soft);color:var(--good)">open</span>'+(t.stop!=null?` <small>stop ${t.stop.toFixed(2)} · target ${t.target.toFixed(2)}</small>`:"")}</td></tr>`).join("")
       :`<tr><td colspan="6" style="color:var(--muted)">No Autopilot trades yet today.</td></tr>`;
     const tz=a.market==="IN"?"Asia/Kolkata":"America/New_York";
     $("#apfeed").innerHTML=a.events.length?a.events.slice().reverse().map(e=>`<div class="${e.kind}">${new Date(e.t*1000).toLocaleTimeString("en-US",{timeZone:tz,hour:"2-digit",minute:"2-digit",hour12:false})}  ${esc(e.msg)}</div>`).join("")
