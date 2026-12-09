@@ -67,3 +67,39 @@ def historical_volatility(closes: list[float], period: int = 20) -> float | None
     mean = sum(rets) / len(rets)
     var = sum((r - mean) ** 2 for r in rets) / (len(rets) - 1)
     return math.sqrt(var) * math.sqrt(252)
+
+
+def adx(highs: list[float], lows: list[float], closes: list[float], period: int = 14) -> float | None:
+    """Wilder's ADX: trend STRENGTH (not direction). Below ~20 = choppy, above ~25 = trending."""
+    n = len(closes)
+    if n < 2 * period + 1:
+        return None
+    trs, pdm, mdm = [], [], []
+    for i in range(1, n):
+        up, down = highs[i] - highs[i - 1], lows[i - 1] - lows[i]
+        pdm.append(up if up > down and up > 0 else 0.0)
+        mdm.append(down if down > up and down > 0 else 0.0)
+        trs.append(max(highs[i] - lows[i], abs(highs[i] - closes[i - 1]), abs(lows[i] - closes[i - 1])))
+    tr_s, p_s, m_s = sum(trs[:period]), sum(pdm[:period]), sum(mdm[:period])
+    dxs = []
+    for i in range(period, len(trs) + 1):
+        if i > period:
+            tr_s = tr_s - tr_s / period + trs[i - 1]
+            p_s = p_s - p_s / period + pdm[i - 1]
+            m_s = m_s - m_s / period + mdm[i - 1]
+        if tr_s <= 0:
+            dxs.append(0.0)
+            continue
+        pdi, mdi = 100 * p_s / tr_s, 100 * m_s / tr_s
+        dxs.append(100 * abs(pdi - mdi) / (pdi + mdi) if pdi + mdi else 0.0)
+    a = sum(dxs[:period]) / period
+    for d in dxs[period:]:
+        a = (a * (period - 1) + d) / period
+    return a
+
+
+def vwap(bars: list[dict], vols: list[float]) -> float | None:
+    """Volume-weighted average of the typical price (h+l+c)/3 over the given bars (one session)."""
+    num = sum((b["high"] + b["low"] + b["close"]) / 3 * v for b, v in zip(bars, vols) if v)
+    den = sum(v for v in vols if v)
+    return num / den if den else None

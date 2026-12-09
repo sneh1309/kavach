@@ -557,7 +557,7 @@ def run_session(force_paper: bool = False, underlying: str | None = None) -> Non
     hist = yf.Ticker(yahoo_symbol(und)).history(period="5d", interval="5m").dropna()
     to_bar = lambda ts, r: {"time": ts.to_pydatetime().astimezone(TZ), "open": float(r.Open),
                             "high": float(r.High), "low": float(r.Low), "close": float(r.Close)}
-    eng.bars = [to_bar(ts, r) for ts, r in hist.iterrows() if ts.date() < now.date()][-30:]
+    eng.bars = [to_bar(ts, r) for ts, r in hist.iterrows() if ts.date() < now.date()][-cfg.get("warmup_bars", 80):]
     eng.vols = proxy_volumes(und, "5d", TZ)       # same volume source as the backtests
     seen = set()
     started = dt.datetime.now(TZ)

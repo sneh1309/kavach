@@ -96,7 +96,7 @@ def test_qualified_stock_gets_the_stock_profile(monkeypatch, tmp_path):
         '{"ts": 0, "symbols": {"NVDA": {"qualified": true}, "AMD": {"qualified": false}}}', encoding="utf-8")
     assert uv.qualified("US") == ["NVDA"]
     nv, amd = autopilot.autopilot_cfg("NVDA"), autopilot.autopilot_cfg("AMD")
-    assert not nv.get("no_edge") and nv["max_open_positions"] == 1 and nv["triggers"] == ["orb"]
+    assert not nv.get("no_edge") and nv["max_open_positions"] == 1 and nv["triggers"] == ["orb", "swing"] and nv["min_adx"] == 20
     assert amd["no_edge"]                                             # untested -> paper only
 
 
@@ -134,7 +134,7 @@ def test_all_universe_trades_untested_names_on_paper_only(monkeypatch, tmp_path)
     monkeypatch.setattr(uv, "auto_settings", lambda: {"max_underlyings": 2, "universe": "tested"})
     assert uv.tradable("US") == ["NVDA"]
     t = autopilot.autopilot_cfg("TSLA")
-    assert t["no_edge"] and t["triggers"] == ["orb"] and "PAPER only" in t["verdict"]
+    assert t["no_edge"] and t["triggers"] == ["orb", "swing"] and "PAPER only" in t["verdict"]
 
 
 def test_help_flag_never_runs_a_command(monkeypatch, capsys):

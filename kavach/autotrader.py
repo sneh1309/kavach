@@ -327,8 +327,44 @@ def entry_triggers(bars: list[dict], or_high: float, or_low: float, e9: list[flo
     return out
 
 
+FILTER_KEYS = ("trend_ema", "min_adx", "require_volume", "vwap_filter", "strong_close")
+
+
+def entry_filters(bars: list[dict], side: str, vol_ratio: float | None, vwap: float | None,
+                  f: dict) -> str:
+    """Optional hard gates on top of the trigger + trend (all off unless set in the config).
+    Returns "" if the trade passes, otherwise why it was blocked. Pure function (tested).
+      trend_ema N     - price must also be on the right side of the slower N-candle EMA
+      min_adx X       - ADX(14) must be at least X (skips choppy, directionless tape)
+      require_volume X- the breakout candle's volume must be at least X times the recent average
+      vwap_filter     - calls only above VWAP, puts only below it
+      strong_close    - the breakout candle must close in its outer third with a real body"""
+    c = bars[-1]["close"]
+    up = side == "CE"
+    if f.get("trend_ema"):
+        slow = ind.ema([b["close"] for b in bars], int(f["trend_ema"]))[-1]
+        if (c <= slow) if up else (c >= slow):
+            return f"price on the wrong side of EMA{int(f['trend_ema'])} {slow:.1f}"
+    if f.get("min_adx"):
+        a = ind.adx([b["high"] for b in bars], [b["low"] for b in bars], [b["close"] for b in bars], 14)
+        if a is not None and a < f["min_adx"]:
+            return f"ADX {a:.0f} < {f['min_adx']} (no trend strength)"
+    if f.get("require_volume") and vol_ratio is not None and vol_ratio < f["require_volume"]:
+        return f"breakout volume {vol_ratio:.1f}x < {f['require_volume']}x"
+    if f.get("vwap_filter") and vwap is not None and ((c <= vwap) if up else (c >= vwap)):
+        return f"price on the wrong side of VWAP {vwap:.1f}"
+    if f.get("strong_close"):
+        b = bars[-1]
+        rng = max(b["high"] - b["low"], 1e-9)
+        pos = (b["close"] - b["low"]) / rng
+        if abs(b["close"] - b["open"]) / rng < 0.5 or (pos < 2 / 3 if up else pos > 1 / 3):
+            return "weak breakout candle (no strong close)"
+    return ""
+
+
 def score_setup(bars: list[dict], or_high: float, or_low: float, vol_ratio: float | None,
-                macro: float, news: float, news_conf: float, min_conf: int, triggers=("orb",)) -> Setup:
+                macro: float, news: float, news_conf: float, min_conf: int, triggers=("orb",),
+                filters: dict | None = None, vwap: float | None = None) -> Setup:
     """Deep analysis of the just-closed 5-min candle. A trigger + the trend are required, then at
     least `min_conf` confirmations (momentum, pattern, volume, world markets). Strong news or world
     markets AGAINST the trade veto it. Pure function (tested)."""
@@ -351,6 +387,9 @@ def score_setup(bars: list[dict], or_high: float, or_low: float, vol_ratio: floa
         if not trend:
             return Setup(None, 20, reasons + ["trend (EMA 9/21) does not agree - skip"])
         reasons.append(f"trend EMA9 {e9:.1f} {'>' if side == 'CE' else '<'} EMA21 {e21:.1f}")
+        blocked = entry_filters(bars, side, vol_ratio, vwap, filters or {})
+        if blocked:
+            return Setup(None, 25, reasons + [blocked + " - skip"])
         conf = 0
         if mom:
             conf += 1; reasons.append(f"momentum RSI {rsi:.0f}")
@@ -469,6 +508,12 @@ class DayEngine:
             return None
         return v / (sum(hist) / len(hist))
 
+    def _vwap(self):
+        if not self.cfg.get("vwap_filter"):
+            return None
+        today = self._todays()
+        return ind.vwap(today, [self.vols.get(b["time"], 0) for b in today])
+
     def open_risk(self) -> float:
         return sum(p.open_risk for p in self.positions)
 
@@ -499,7 +544,8 @@ class DayEngine:
             return
         hi, lo = self._opening_range_today()
         s = score_setup(self.bars, hi, lo, self._vol_ratio(bar["time"]), self.macro, self.news,
-                        self.news_conf, self.cfg["min_confirmations"], tuple(self.cfg.get("triggers", ("orb",))))
+                        self.news_conf, self.cfg["min_confirmations"], tuple(self.cfg.get("triggers", ("orb",))),
+                        {k: self.cfg[k] for k in FILTER_KEYS if self.cfg.get(k)}, self._vwap())
         if s.reasons and s.reasons != ["warming up"]:
             self.log(now, f"{'SIGNAL ' + s.side if s.side else 'no trade'} (score {s.score}): " + "; ".join(s.reasons))
         if not s.side:
@@ -753,7 +799,7 @@ def replay_day(day: dt.date, bars: list[dict], vols: dict, vix: dict, master: li
     chooser = lambda spot, kind, d: synthetic_contract(rules, cfg["underlying"], spot, kind, d,
                                                        cfg["min_days_to_expiry"], cfg["strike_offset"])
     eng = DayEngine(cfg, master, pricer, PaperExecutor(), log, chooser=chooser, macro=macro)
-    history = [b for b in bars if b["time"].date() < day][-30:]       # indicator warm-up
+    history = [b for b in bars if b["time"].date() < day][-cfg.get("warmup_bars", 80):]   # indicator warm-up
     eng.bars = list(history)
     eng.vols = vols
     sq = hm(cfg["square_off"])

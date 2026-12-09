@@ -36,7 +36,11 @@ def candidates(market: str, master: list[dict] | None = None) -> list[str]:
     stocks = sorted({r["name"] for r in master if r.get("exch_seg") == "NFO" and r.get("instrumenttype") == "OPTSTK"})
     return IN_INDICES + stocks
 # Single stocks: one clean breakout trade a day (what held up best on the US ETFs).
-STOCK_PROFILE = {**CLASSIC, "triggers": ["orb"]}
+# Dec 2026 strategy study (paper, modelled premiums, the picker's real choices, US 53 days / IN 26 days,
+# top-2 and top-5 movers, both halves): adding 30-min swing breakouts, an ADX >= 20 trend-strength gate
+# (skips slow, choppy tape) and an 80% target beat the plain opening-range breakout in all four tests.
+# VWAP, EMA50, strong-close, stricter volume and earlier cut-offs did not help. Re-check with the lab.
+STOCK_PROFILE = {**CLASSIC, "triggers": ["orb", "swing"], "min_adx": 20, "target_pct": 80}
 QUALIFY = {"min_trades": 15, "min_r": 0.15, "max_age_days": 7}
 # The edge test sizes from a large notional account, so it measures the SETUP (in R) and never
 # skips a signal for being too big. Whether YOUR balance can afford a name is checked live.

@@ -84,6 +84,22 @@ A trade needs the **trigger** and the **trend**, plus at least **2 confirmations
 | World markets | Kavach's cross-market correlation score (see [Global markets](global-markets.md)) |
 | News | Claude reads the latest NIFTY headlines (refreshed hourly, cached) |
 
+### Stocks: strategy study (Dec 2026)
+
+Every variant was replayed on the stocks the auto-pick really chose each day (paper, modelled premiums;
+US 53 days, India 26 days; top-2 and top-5 movers; first and second half checked separately).
+
+| Variant | US top-2 | India top-5 | Verdict |
+|---|---|---|---|
+| Opening-range breakout only (old) | +2.2R, 38 trades | +11.2R, 47 trades | replaced |
+| + 30-minute swing breakouts | +21.0R, 79 trades | +19.6R, 85 trades | kept |
+| + ADX(14) ≥ 20 (skip slow, choppy tape) and 80% target | **+24.3R, 59 trades, 61% wins** | **+26.7R, 71 trades, 61% wins** | **now the stock profile** |
+| VWAP side filter | no change (a breakout in the EMA trend is already on the right side) | no change | not used |
+| EMA 50, strong-close candle, volume ≥ 1.5x, 3 confirmations | worse or far fewer trades | worse | not used |
+
+The stop and every risk limit are unchanged. These are replay results on modelled option prices, not
+a forecast; the daily lab keeps checking them.
+
 ## Overnight holding: strict on purpose
 
 The Autopilot holds a position overnight **only if all** of these are true at 15:15:
