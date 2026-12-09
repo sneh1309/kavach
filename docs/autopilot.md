@@ -100,6 +100,12 @@ US 53 days, India 26 days; top-2 and top-5 movers; first and second half checked
 The stop and every risk limit are unchanged. These are replay results on modelled option prices, not
 a forecast; the daily lab keeps checking them.
 
+**High win-rate mode (paper comparison only, never traded).** A 15% target with ADX ≥ 25 wins more
+often (66–67% in the study, against 60–61%) but each win is small, and it made far less in total
+(US +4.0R vs +23.7R). No tested rule set reached 85% wins while staying profitable. After each close
+`kavach lab` replays the day's picks with both rule sets, and `kavach lab --week` shows trades, win
+rate and R for each side by side.
+
 ## Overnight holding: strict on purpose
 
 The Autopilot holds a position overnight **only if all** of these are true at 15:15:

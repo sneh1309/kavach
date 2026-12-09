@@ -65,11 +65,17 @@ def summarise(rows: list[dict], picks: list[str]) -> dict:
     return out
 
 
+def mode_stats(per_mode: dict) -> dict:
+    """Pure: {mode: [R of each trade]} -> trades, win rate, total R per mode."""
+    return {m: {"trades": len(rs), "win_pct": round(100 * sum(r > 0 for r in rs) / len(rs)) if rs else 0,
+                "R": round(sum(rs), 2)} for m, rs in per_mode.items()}
+
+
 def run_lab(market: str, day: dt.date | None = None, names: list[str] | None = None, log=print) -> dict:
     from . import journal
     from .angelone import scrip_master
     from .config import DATA_DIR
-    from .universe import batch_histories, qualified, research_cfg, tradable
+    from .universe import HIGH_WINRATE, batch_histories, qualified, research_cfg, tradable
 
     tz = MARKETS[market]["tz"]
     day = day or dt.datetime.now(tz).date()
@@ -80,6 +86,7 @@ def run_lab(market: str, day: dt.date | None = None, names: list[str] | None = N
     hist = batch_histories(names, market, period="20d")
     master = scrip_master()
     rows = []
+    modes = {"current": [], "high_winrate": []}      # the day's picks under both rule sets
     for und in names:
         if und not in hist:
             continue
@@ -97,6 +104,14 @@ def run_lab(market: str, day: dt.date | None = None, names: list[str] | None = N
             continue
         tl = [{"side": side_of(r["symbol"]), "R": round(r["pnl"] / r["risk"], 2) if r["risk"] else 0,
                "reason": r["reason"], "time": r["entry_time"].strftime("%H:%M")} for r in eng.results]
+        if und in picks:
+            unit = cfg["capital"] * cfg["risk_per_trade_pct"] / 100
+            modes["current"] += [r["pnl"] / unit for r in eng.results]
+            try:
+                hw = replay_day(day, bars, vols, ivs, master, {**cfg, **HIGH_WINRATE})
+                modes["high_winrate"] += [r["pnl"] / unit for r in hw.results]
+            except Exception as e:
+                log(f"  {und}: high-winrate replay skipped ({e})")
         rows.append({"und": und, "edge": und in good, "trades": len(tl), "R": sum(t["R"] for t in tl),
                      "trade_list": tl,
                      "character": day_character(byd[day], [byd[d] for d in days[max(0, i - 10):i]])})
@@ -105,6 +120,7 @@ def run_lab(market: str, day: dt.date | None = None, names: list[str] | None = N
         return {}
     s = summarise(rows, picks)
     s.update({"market": market, "day": day.isoformat(), "picked": picks})
+    s["modes"] = mode_stats(modes)
     d = DATA_DIR / "lab"
     d.mkdir(parents=True, exist_ok=True)
     (d / f"{market}-{day.isoformat()}.json").write_text(json.dumps({"summary": s, "rows": rows}, indent=1,
@@ -115,7 +131,8 @@ def run_lab(market: str, day: dt.date | None = None, names: list[str] | None = N
                 f"(avg {s['avg_R_per_name']}R per name)\n"
                 f"- auto-pick {picks or 'none'} -> {s['picks_R']}R {s['picks']}\n"
                 f"- best {s['best']}\n- worst {s['worst']}\n"
-                f"- calls {s['calls']}, puts {s['puts']}\n- by day type {s['by_day_type']}\n")
+                f"- calls {s['calls']}, puts {s['puts']}\n- by day type {s['by_day_type']}\n"
+                f"- picks by rule set {s.get('modes')}\n")
     log(json.dumps(s, default=str))
     return s
 
@@ -137,11 +154,19 @@ def week_report(market: str | None = None, days: int = 7) -> str:
         t["avg_R"] += s["avg_R_per_name"] * max(1, len(s["picked"]))
         t["calls_R"] += s["calls"]["R"]
         t["puts_R"] += s["puts"]["R"]
+        for mode, v in (s.get("modes") or {}).items():
+            mt = t.setdefault("modes", {}).setdefault(mode, {"trades": 0, "wins": 0, "R": 0.0})
+            mt["trades"] += v["trades"]
+            mt["wins"] += round(v["trades"] * v["win_pct"] / 100)
+            mt["R"] += v["R"]
         lines.append(f"{m} {day}: picks {s['picks_R']:+.2f}R  avg name {s['avg_R_per_name']:+.2f}R  "
                      f"by type {s['by_day_type']}")
     for m, t in tot.items():
         lines.append(f"{m} TOTAL {t['days']} days: auto-pick {t['picks_R']:+.2f}R vs same number of average "
                      f"names {t['avg_R']:+.2f}R; all-name calls {t['calls_R']:+.2f}R, puts {t['puts_R']:+.2f}R")
+        for mode, v in t.get("modes", {}).items():
+            wr = round(100 * v["wins"] / v["trades"]) if v["trades"] else 0
+            lines.append(f"{m} picks, {mode} rules: {v['trades']} trades, {wr}% won, {v['R']:+.2f}R")
     return "\n".join(lines) or "no lab days yet"
 
 

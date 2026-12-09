@@ -69,3 +69,28 @@ def test_stock_profile_uses_the_study_winner_without_raising_risk():
     for k in ("risk_per_trade_pct", "stop_loss_pct", "daily_loss_pct", "max_open_risk_pct", "max_premium_pct"):
         assert cfg[k] == DEFAULTS[k]
     assert cfg["max_open_positions"] == 1
+
+
+def test_high_winrate_mode_is_paper_comparison_only():
+    from kavach.lab import mode_stats
+    from kavach.universe import HIGH_WINRATE, STOCK_PROFILE
+    assert HIGH_WINRATE == {"min_adx": 25, "target_pct": 15}
+    assert STOCK_PROFILE["target_pct"] == 80                  # the traded profile is unchanged
+    s = mode_stats({"current": [1.6, -1.0, 2.0], "high_winrate": [0.3, 0.3, -1.0], "none": []})
+    assert s["current"] == {"trades": 3, "win_pct": 67, "R": 2.6}
+    assert s["high_winrate"]["R"] == -0.4 and s["none"]["trades"] == 0
+
+
+def test_week_report_rolls_up_both_rule_sets(tmp_path, monkeypatch):
+    import json
+    from kavach import config, lab
+    monkeypatch.setattr(config, "DATA_DIR", tmp_path)
+    (tmp_path / "lab").mkdir()
+    day = dt.date.today().isoformat()
+    summ = {"picks_R": 1.0, "avg_R_per_name": 0.1, "picked": ["A"], "calls": {"R": 1}, "puts": {"R": 0},
+            "by_day_type": {}, "modes": {"current": {"trades": 2, "win_pct": 50, "R": 1.0},
+                                         "high_winrate": {"trades": 2, "win_pct": 100, "R": 0.6}}}
+    (tmp_path / "lab" / f"US-{day}.json").write_text(json.dumps({"summary": summ}), encoding="utf-8")
+    rep = lab.week_report("US")
+    assert "current rules: 2 trades, 50% won, +1.00R" in rep
+    assert "high_winrate rules: 2 trades, 100% won, +0.60R" in rep

@@ -41,6 +41,10 @@ def candidates(market: str, master: list[dict] | None = None) -> list[str]:
 # (skips slow, choppy tape) and an 80% target beat the plain opening-range breakout in all four tests.
 # VWAP, EMA50, strong-close, stricter volume and earlier cut-offs did not help. Re-check with the lab.
 STOCK_PROFILE = {**CLASSIC, "triggers": ["orb", "swing"], "min_adx": 20, "target_pct": 80}
+# PAPER-ONLY comparison mode (never traded): small 15% target + ADX >= 25. Wins more often but each
+# win is small; in the Dec 2026 study it made far less than the stock profile. The daily lab replays
+# every pick with both so the real-day numbers can be compared.
+HIGH_WINRATE = {"min_adx": 25, "target_pct": 15}
 QUALIFY = {"min_trades": 15, "min_r": 0.15, "max_age_days": 7}
 # The edge test sizes from a large notional account, so it measures the SETUP (in R) and never
 # skips a signal for being too big. Whether YOUR balance can afford a name is checked live.
