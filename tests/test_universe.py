@@ -239,3 +239,17 @@ def test_picker_skips_thin_volume_and_untradable_options():
     picks = uv.choose_picks(ranked, 2, lambda u: thin.get(u, (True, "ok")), log=logs.append)
     assert picks == ["UBER", "BAC"]
     assert any("CP" in m and "too thin" in m for m in logs) and any("TECK" in m and "volume" in m for m in logs)
+
+
+def test_empty_ranking_waits_for_late_data_instead_of_skipping_the_day():
+    from kavach.universe import rank_with_retry
+    calls, slept, said = [], [], []
+    def rank():
+        calls.append(1)
+        return [] if len(calls) < 3 else [{"underlying": "SBIN"}]
+    out = rank_with_retry(rank, said.append, tries=5, wait_s=60, sleep=slept.append)
+    assert out == [{"underlying": "SBIN"}] and len(calls) == 3 and slept == [60, 60]
+    assert "data feed" in said[0]
+    calls.clear(); slept.clear()
+    assert rank_with_retry(lambda: calls.append(1) or [], said.append, tries=3, wait_s=1, sleep=slept.append) == []
+    assert len(calls) == 3 and len(slept) == 2           # gives up after the last try, no sleep after it

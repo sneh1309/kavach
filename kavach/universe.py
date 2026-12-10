@@ -405,6 +405,21 @@ def auto_settings() -> dict:
     return {"max_underlyings": 2, **(settings().get("auto") or {})}
 
 
+def rank_with_retry(rank, say, tries: int = 15, wait_s: float = 180, sleep=time.sleep) -> list[dict]:
+    """The data feed is sometimes late (10 Dec: no India candles at all at 09:46, so the whole day was
+    skipped). An empty ranking means "no data yet", not "nothing moving": wait and fetch again.
+    This retries a DATA download only - never a broker login."""
+    for i in range(tries):
+        ranked = rank()
+        if ranked:
+            return ranked
+        if i < tries - 1:
+            say(f"no candles for today from the data feed yet - trying again in {wait_s / 60:.0f} min "
+                f"({i + 1}/{tries})")
+            sleep(wait_s)
+    return []
+
+
 def max_names(market: str) -> int:
     """How many names trade side by side. A number, or one per market ({IN: 3, US: 2}).
     They always share ONE daily loss limit and ONE open-risk cap, so more names = more chances,
@@ -453,7 +468,7 @@ def run_auto(market: str, force_paper: bool = False) -> None:
         time.sleep(max(0, (start - dt.datetime.now(tz)).total_seconds()))
     from .angelone import scrip_master
     master = scrip_master() if market == "IN" else []
-    ranked = rank_movers(market, balance, dt.datetime.now(tz), log=say, master=master)
+    ranked = rank_with_retry(lambda: rank_movers(market, balance, dt.datetime.now(tz), log=say, master=master), say)
     say(f"ranking: {'biggest movers first' if rank_mode(market) == 'movers' else 'calmest first'} "
         f"(what worked better in this market in the weekly test)")
     for r in ranked[:15]:
