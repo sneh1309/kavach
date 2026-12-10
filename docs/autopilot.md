@@ -106,6 +106,14 @@ often (66–67% in the study, against 60–61%) but each win is small, and it ma
 `kavach lab` replays the day's picks with both rule sets, and `kavach lab --week` shows trades, win
 rate and R for each side by side.
 
+**Late entries and chart patterns (tested 10 Dec 2026, 54 days each market).** This week's losing puts
+were bought 2.5–2.9 ATR below EMA21, which looks late. But blocking such entries cut profit sharply
+(US top-2 +22.6R → +6.2R at a 2 ATR cap; India +42.0R → +18.7R): the big trending moves that pay for the
+losers also start "extended". Vetoing on reversal candles or on a double bottom also cut profit in both
+markets, so none of these is used. Counting TA-Lib's 61 candle patterns plus flags and cup-and-handle as
+confirmations added total R in all four tests but was worse in the first half of three and doubled one
+drawdown, so it runs as a third rule set in the daily paper comparison (`patterns`) instead of trading.
+
 ## Overnight holding: strict on purpose
 
 The Autopilot holds a position overnight **only if all** of these are true at 15:15:
@@ -198,6 +206,8 @@ least 30 trades and +0.10R or better. Otherwise it automatically runs in paper a
 | **anthropic** (Claude) | Reads news headlines and scores sentiment and risk events, cached and capped |
 | **Kavach's own modules** | Indicators (EMA, RSI, ATR, MACD), candlestick patterns, Black-Scholes option pricing and Greeks, cross-market correlation, risk engine, walk-forward backtester. Pure Python, so every rule is readable and unit-tested |
 | pandas / numpy | Data handling, via yfinance |
+| **TA-Lib** (open source) | All 61 candlestick patterns (hammer, shooting star, engulfing, morning/evening star, doji...) |
+| **SciPy** | Swing highs/lows for chart patterns: bull/bear flags, cup-and-handle, double top/bottom (`kavach/patterns.py`) |
 | FastAPI + Lightweight Charts | The live dashboard (`kavach dashboard`) |
 | keyring, pyotp | Encrypted secrets, Angel One TOTP |
 

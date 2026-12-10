@@ -25,6 +25,8 @@ dependencies = [
   "pyotp>=2.9",
   "logzero>=1.7",
   "websocket-client>=1.8",
+  "ta-lib>=0.6",
+  "scipy>=1.11",
 ]
 
 [project.optional-dependencies]

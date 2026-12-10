@@ -14,6 +14,8 @@ smartapi-python>=1.4   # Angel One official SDK
 pyotp>=2.9
 logzero>=1.7
 websocket-client>=1.8
+ta-lib>=0.6            # 61 candlestick patterns (official wheels bundle the C library)
+scipy>=1.11            # swing points for chart patterns
 # optional
 ib_async>=1.0          # Interactive Brokers
 pytest>=8.0

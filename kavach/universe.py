@@ -45,6 +45,12 @@ STOCK_PROFILE = {**CLASSIC, "triggers": ["orb", "swing"], "min_adx": 20, "target
 # win is small; in the Dec 2026 study it made far less than the stock profile. The daily lab replays
 # every pick with both so the real-day numbers can be compared.
 HIGH_WINRATE = {"min_adx": 25, "target_pct": 15}
+# PAPER-ONLY comparison (never traded): TA-Lib's 61 candle patterns + bull/bear flags and cup-and-handle
+# count as the pattern confirmation. Dec 2026 study: more total R in all four tests but WORSE in the
+# first half of 3 of 4 and a bigger drawdown (US top-5: 20R vs 10R) - not adopted until real days agree.
+# Not adopted at all (each cut profit in both markets): blocking entries > 1.5-2.5 ATR from EMA21,
+# vetoing on reversal candles (hammer, morning star...), vetoing puts into a double bottom.
+COMPARE_MODES = {"high_winrate": HIGH_WINRATE, "patterns": {"rich_patterns": True}}
 QUALIFY = {"min_trades": 15, "min_r": 0.15, "max_age_days": 7}
 # The edge test sizes from a large notional account, so it measures the SETUP (in R) and never
 # skips a signal for being too big. Whether YOUR balance can afford a name is checked live.

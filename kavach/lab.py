@@ -75,7 +75,7 @@ def run_lab(market: str, day: dt.date | None = None, names: list[str] | None = N
     from . import journal
     from .angelone import scrip_master
     from .config import DATA_DIR
-    from .universe import HIGH_WINRATE, batch_histories, qualified, research_cfg, tradable
+    from .universe import COMPARE_MODES, batch_histories, qualified, research_cfg, tradable
 
     tz = MARKETS[market]["tz"]
     day = day or dt.datetime.now(tz).date()
@@ -86,7 +86,7 @@ def run_lab(market: str, day: dt.date | None = None, names: list[str] | None = N
     hist = batch_histories(names, market, period="20d")
     master = scrip_master()
     rows = []
-    modes = {"current": [], "high_winrate": []}      # the day's picks under both rule sets
+    modes = {"current": [], **{m: [] for m in COMPARE_MODES}}      # the day's picks under both rule sets
     for und in names:
         if und not in hist:
             continue
@@ -107,11 +107,12 @@ def run_lab(market: str, day: dt.date | None = None, names: list[str] | None = N
         if und in picks:
             unit = cfg["capital"] * cfg["risk_per_trade_pct"] / 100
             modes["current"] += [r["pnl"] / unit for r in eng.results]
-            try:
-                hw = replay_day(day, bars, vols, ivs, master, {**cfg, **HIGH_WINRATE})
-                modes["high_winrate"] += [r["pnl"] / unit for r in hw.results]
-            except Exception as e:
-                log(f"  {und}: high-winrate replay skipped ({e})")
+            for mode, over in COMPARE_MODES.items():
+                try:
+                    alt = replay_day(day, bars, vols, ivs, master, {**cfg, **over})
+                    modes[mode] += [r["pnl"] / unit for r in alt.results]
+                except Exception as e:
+                    log(f"  {und}: {mode} replay skipped ({e})")
         rows.append({"und": und, "edge": und in good, "trades": len(tl), "R": sum(t["R"] for t in tl),
                      "trade_list": tl,
                      "character": day_character(byd[day], [byd[d] for d in days[max(0, i - 10):i]])})

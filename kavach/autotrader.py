@@ -327,7 +327,8 @@ def entry_triggers(bars: list[dict], or_high: float, or_low: float, e9: list[flo
     return out
 
 
-FILTER_KEYS = ("trend_ema", "min_adx", "require_volume", "vwap_filter", "strong_close")
+FILTER_KEYS = ("trend_ema", "min_adx", "require_volume", "vwap_filter", "strong_close",
+               "max_extension_atr", "reversal_veto", "support_veto")
 
 
 def entry_filters(bars: list[dict], side: str, vol_ratio: float | None, vwap: float | None,
@@ -338,7 +339,12 @@ def entry_filters(bars: list[dict], side: str, vol_ratio: float | None, vwap: fl
       min_adx X       - ADX(14) must be at least X (skips choppy, directionless tape)
       require_volume X- the breakout candle's volume must be at least X times the recent average
       vwap_filter     - calls only above VWAP, puts only below it
-      strong_close    - the breakout candle must close in its outer third with a real body"""
+      strong_close    - the breakout candle must close in its outer third with a real body
+      max_extension_atr X - too late: price already more than X ATR past its EMA21 (don't buy the bottom
+                        for a put / the top for a call)
+      reversal_veto   - a reversal candle (TA-Lib: hammer, morning star... for puts; shooting star,
+                        evening star... for calls) in the last 3 candles blocks the trade
+      support_veto    - a put into a double bottom / a call into a double top blocks the trade"""
     c = bars[-1]["close"]
     up = side == "CE"
     if f.get("trend_ema"):
@@ -348,11 +354,27 @@ def entry_filters(bars: list[dict], side: str, vol_ratio: float | None, vwap: fl
     if f.get("min_adx"):
         a = ind.adx([b["high"] for b in bars], [b["low"] for b in bars], [b["close"] for b in bars], 14)
         if a is not None and a < f["min_adx"]:
-            return f"ADX {a:.0f} < {f['min_adx']} (no trend strength)"
+            return f"ADX {a:.1f} < {f['min_adx']} (no trend strength)"
     if f.get("require_volume") and vol_ratio is not None and vol_ratio < f["require_volume"]:
         return f"breakout volume {vol_ratio:.1f}x < {f['require_volume']}x"
     if f.get("vwap_filter") and vwap is not None and ((c <= vwap) if up else (c >= vwap)):
         return f"price on the wrong side of VWAP {vwap:.1f}"
+    if f.get("max_extension_atr") or f.get("reversal_veto") or f.get("support_veto"):
+        from . import patterns as pt
+        recent = bars[-120:]
+        if f.get("max_extension_atr"):
+            x = pt.extension_atr(recent)
+            if x is not None and ((x > f["max_extension_atr"]) if up else (x < -f["max_extension_atr"])):
+                return (f"late entry: price already {abs(x):.1f} ATR {'above' if up else 'below'} EMA21 "
+                        f"(max {f['max_extension_atr']}) - not chasing")
+        if f.get("reversal_veto"):
+            r = pt.reversal_against(recent, side)
+            if r:
+                return f"reversal candle against the trade ({r})"
+        if f.get("support_veto"):
+            d = pt.double_top_bottom(recent, side)
+            if d:
+                return f"{d} right here - {'support' if side == 'PE' else 'resistance'} held twice"
     if f.get("strong_close"):
         b = bars[-1]
         rng = max(b["high"] - b["low"], 1e-9)
@@ -394,6 +416,10 @@ def score_setup(bars: list[dict], or_high: float, or_low: float, vol_ratio: floa
         if mom:
             conf += 1; reasons.append(f"momentum RSI {rsi:.0f}")
         hits = [p for p in pats if p in pset]
+        if (filters or {}).get("rich_patterns"):
+            from . import patterns as pt
+            recent = bars[-120:]
+            hits += [p for p in pt.candle_confirms(recent, side) + pt.chart_confirms(recent, side) if p not in hits]
         if hits:
             conf += 1; reasons.append("pattern: " + ", ".join(hits))
         if vol_ratio is not None and vol_ratio >= 1.2:
@@ -545,7 +571,7 @@ class DayEngine:
         hi, lo = self._opening_range_today()
         s = score_setup(self.bars, hi, lo, self._vol_ratio(bar["time"]), self.macro, self.news,
                         self.news_conf, self.cfg["min_confirmations"], tuple(self.cfg.get("triggers", ("orb",))),
-                        {k: self.cfg[k] for k in FILTER_KEYS if self.cfg.get(k)}, self._vwap())
+                        {k: self.cfg[k] for k in FILTER_KEYS + ("rich_patterns",) if self.cfg.get(k)}, self._vwap())
         if s.reasons and s.reasons != ["warming up"]:
             self.log(now, f"{'SIGNAL ' + s.side if s.side else 'no trade'} (score {s.score}): " + "; ".join(s.reasons))
         if not s.side:

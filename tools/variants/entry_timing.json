@@ -1,0 +1,12 @@
+{"current": {},
+ "ext1.5": {"max_extension_atr": 1.5},
+ "ext2": {"max_extension_atr": 2.0},
+ "ext2.5": {"max_extension_atr": 2.5},
+ "reversal_veto": {"reversal_veto": true},
+ "support_veto": {"support_veto": true},
+ "rich_patterns": {"rich_patterns": true},
+ "ext2+reversal": {"max_extension_atr": 2.0, "reversal_veto": true},
+ "ext2+rev+support": {"max_extension_atr": 2.0, "reversal_veto": true, "support_veto": true},
+ "ext2+rev+rich": {"max_extension_atr": 2.0, "reversal_veto": true, "rich_patterns": true},
+ "all": {"max_extension_atr": 2.0, "reversal_veto": true, "support_veto": true, "rich_patterns": true}
+}
