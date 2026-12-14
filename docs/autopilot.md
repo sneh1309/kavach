@@ -114,6 +114,30 @@ markets, so none of these is used. Counting TA-Lib's 61 candle patterns plus fla
 confirmations added total R in all four tests but was worse in the first half of three and doubled one
 drawdown, so it runs as a third rule set in the daily paper comparison (`patterns`) instead of trading.
 
+### Picker study (Dec 2026)
+
+`tools/picker_lab.py` replays every name on every day once (current trade rules, paper,
+modelled premiums), stores what was known at the end of the opening range, then compares
+18 ranking rules x 5 filters. 54 days to 11-14 Dec 2026, R over the whole period:
+
+| Picker | US top 2 | US top 2, no Canadian names | US top 3, no CA | IN top 3 | IN top 5 |
+|---|---|---|---|---|---|
+| current (gap + range + 0.5 x volume) | **+21.3** | +11.1 | **+19.7** | +19.9 | +39.6 |
+| same number of average names | +2.7 | +4.3 | - | +0.7 | +1.2 |
+| alphabetical (no skill) | -11.7 | -19.1 | - | -2.3 | -13.9 |
+| with the 10-day trend | +12.6 | +10.2 | +4.1 | **+30.4** | **+48.2** |
+| x opening-range efficiency | +4.3 | +2.5 | -1.9 | +29.7 | +43.9 |
+| after a narrow day | +18.1 | **+15.7** | +10.6 | +25.8 | +32.4 |
+| volume only | +12.0 | +14.6 | +12.6 | +17.6 | +43.8 |
+
+- The current picker clearly beats average names and a no-skill pick in both markets.
+- Nothing beat it in every test. The India winners (10-day trend, efficiency) lose badly in
+  the US, so they look like noise from trying 90 combinations; not adopted.
+- Filters (gap <= 1 ADR, range <= 1.2 ADR, ADX >= 20, efficiency >= 0.3) all cut profit.
+- Live, most Canadian names fail the options-liquidity check, so the US picks slide down the
+  list. In the US only ranks 1-3 of the tradable names were above average; ranks 4-10 were
+  about zero. The weak US week (-5.7R over 5 days) is inside the backtest's normal drawdown.
+
 ## Overnight holding: strict on purpose
 
 The Autopilot holds a position overnight **only if all** of these are true at 15:15:

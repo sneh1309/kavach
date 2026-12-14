@@ -4,7 +4,10 @@ from kavach import dashboard, journal
 
 
 def test_open_autopilot_trade_shows_live_value_and_pnl(monkeypatch):
-    held = {"positions": [{"contract": {"symbol": "UBER261211P00063000", "token": "", "expiry": "2026-12-11",
+    # expiry relative to today: the mark is priced with the real clock, so a fixed date
+    # turns into an expired option (worth only intrinsic) once that date passes
+    exp = dt.date.today() + dt.timedelta(days=5)
+    held = {"positions": [{"contract": {"symbol": f"UBER{exp:%y%m%d}P00063000", "token": "", "expiry": exp.isoformat(),
                                         "strike": 63.0, "kind": "PE", "lot": 100, "exchange": "OPRA", "market": "US"},
                            "lots": 3, "entry": 1.27, "stop": 0.95, "target": 1.91,
                            "entry_time": "2026-12-08T12:50:00-05:00", "peak": 1.27, "trade_id": 6}]}
