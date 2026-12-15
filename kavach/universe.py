@@ -163,9 +163,22 @@ def scan_universe(market: str, refresh: bool = False, log=print) -> dict:
 
 
 def rank_mode(market: str) -> str:
-    """'movers' (biggest movers first) or 'calmest', whichever the weekly test found better here."""
+    """'movers' (biggest movers first) or 'calmest', whichever the weekly test found better here.
+    The weekly test only replays the edge-passing names, so its answer is used only when auto-pick
+    also chooses from just those names (auto.universe: tested). With universe 'all' the ranking runs
+    over every name, where the Dec 2026 picker study (54 days, all names) found biggest movers far
+    better (US top 2 +21.3R vs -0.2R calmest; IN top 3 +19.9R vs +7.6R). On 15 Dec 2026 the US test
+    on 10 edge names said 'calmest' and the live picker flipped to the calm end of all 65 names."""
+    if str(auto_settings().get("universe", "all")) != "tested":
+        return "movers"
     p = _read_path(market)
     return json.loads(p.read_text(encoding="utf-8")).get("rank_mode", "movers") if p.exists() else "movers"
+
+
+def best_rank_mode(movers_halves: tuple[float, float], calm_halves: tuple[float, float]) -> str:
+    """Pure: switch to 'calmest' only if it beat the movers in BOTH halves of the test days -
+    one lucky stretch must not flip the picker for a week."""
+    return "calmest" if all(c > m for m, c in zip(movers_halves, calm_halves)) else "movers"
 
 
 def research_cfg(und: str) -> dict:
@@ -416,19 +429,24 @@ def picker_backtest(market: str, top_n: int = 2, log=print) -> dict:
     days = sorted(set.intersection(*(set(v) for v in per.values()))) if per else []
     movers_r = calm_r = blind_r = 0.0
     movers_t = calm_t = 0
+    half = days[len(days) // 2] if days else None
+    mh, ch = [0.0, 0.0], [0.0, 0.0]
     for d in days:
         scored = [(per[u][d][0], u) for u in names if per[u][d][0] is not None]
         top = [u for _, u in sorted(scored, reverse=True)[:top_n]]
         bottom = [u for _, u in sorted(scored)[:top_n]]
         movers_r += sum(per[u][d][1] for u in top)
         calm_r += sum(per[u][d][1] for u in bottom)
+        mh[d >= half] += sum(per[u][d][1] for u in top)
+        ch[d >= half] += sum(per[u][d][1] for u in bottom)
         blind_r += sum(per[u][d][1] for u in names) / max(len(names), 1) * min(top_n, len(names))
         movers_t += sum(per[u][d][2] for u in top)
         calm_t += sum(per[u][d][2] for u in bottom)
     res = {"market": market, "universe": names, "days": len(days), "top_n": top_n,
            "movers_R": round(movers_r, 2), "movers_trades": movers_t,
            "calmest_R": round(calm_r, 2), "calmest_trades": calm_t, "blind_R": round(blind_r, 2),
-           "best_mode": "movers" if movers_r >= calm_r else "calmest"}
+           "movers_halves": [round(x, 2) for x in mh], "calmest_halves": [round(x, 2) for x in ch],
+           "best_mode": best_rank_mode(tuple(mh), tuple(ch))}
     log(json.dumps(res, indent=1))
     return res
 

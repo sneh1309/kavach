@@ -111,7 +111,23 @@ def test_rank_follows_the_markets_tested_mode(monkeypatch, tmp_path):
     from kavach import config
     monkeypatch.setattr(config, "DATA_DIR", tmp_path)
     (tmp_path / "universe-US.json").write_text('{"ts": 0, "rank_mode": "calmest", "symbols": {}}', encoding="utf-8")
+    monkeypatch.setattr(uv, "auto_settings", lambda: {"universe": "tested", "max_underlyings": 2})
     assert uv.rank_mode("US") == "calmest" and uv.rank_mode("IN") == "movers"   # no file -> movers
+
+
+def test_rank_ignores_edge_only_test_when_picking_from_all_names(monkeypatch, tmp_path):
+    # 15 Dec 2026: the test on 10 edge names said 'calmest', live ranked all 65 names calm-first
+    from kavach import config
+    monkeypatch.setattr(config, "DATA_DIR", tmp_path)
+    (tmp_path / "universe-US.json").write_text('{"ts": 0, "rank_mode": "calmest", "symbols": {}}', encoding="utf-8")
+    monkeypatch.setattr(uv, "auto_settings", lambda: {"universe": "all", "max_underlyings": 2})
+    assert uv.rank_mode("US") == "movers"
+
+
+def test_calmest_needs_to_win_both_halves():
+    assert uv.best_rank_mode((5.0, 14.0), (20.0, 8.7)) == "movers"     # one lucky half is not enough
+    assert uv.best_rank_mode((5.0, 4.0), (6.0, 4.5)) == "calmest"
+    assert uv.best_rank_mode((5.0, 4.0), (5.0, 9.0)) == "movers"       # a tie keeps the movers
 
 
 def test_candidates_cover_every_fo_stock_and_us_canada_names():
