@@ -71,11 +71,31 @@ def mode_stats(per_mode: dict) -> dict:
                 "R": round(sum(rs), 2)} for m, rs in per_mode.items()}
 
 
+def picker_compare(rows: list[dict], n: int, pickers: dict, skip=()) -> dict:
+    """Pure: re-pick the day's top `n` names with each picker and add up what they made.
+    Same filters for every picker (normal volume; `skip` = names that never pass the live options
+    check, e.g. most Canadian names), so the pickers compare fairly with each other."""
+    from .universe import lab_picks
+    cand = [{"underlying": r["und"], "trend_align": r.get("trend_align", 0), **r["in_play"]}
+            for r in rows if r.get("in_play") and r["und"] not in skip]
+    R = {r["und"]: r["R"] for r in rows}
+    trades = {r["und"]: r["trade_list"] for r in rows}
+    out = {}
+    for name, key in pickers.items():
+        names = lab_picks(cand, n, key)
+        tl = [t for u in names for t in trades[u]]
+        out[name] = {"names": names, "trades": len(tl), "wins": sum(t["R"] > 0 for t in tl),
+                     "R": round(sum(R[u] for u in names), 2)}
+    return out
+
+
 def run_lab(market: str, day: dt.date | None = None, names: list[str] | None = None, log=print) -> dict:
     from . import journal
     from .angelone import scrip_master
     from .config import DATA_DIR
-    from .universe import COMPARE_MODES, batch_histories, qualified, research_cfg, tradable
+    from .autotrader import CANADA_DUAL
+    from .universe import (COMPARE_MODES, PICKERS, batch_histories, in_play_score, lab_picks, max_names,
+                           qualified, research_cfg, tradable, trend_alignment)
 
     tz = MARKETS[market]["tz"]
     day = day or dt.datetime.now(tz).date()
@@ -113,8 +133,10 @@ def run_lab(market: str, day: dt.date | None = None, names: list[str] | None = N
                     modes[mode] += [r["pnl"] / unit for r in alt.results]
                 except Exception as e:
                     log(f"  {und}: {mode} replay skipped ({e})")
+        ip = in_play_score(bars, vols, day, cfg["opening_range_min"])
         rows.append({"und": und, "edge": und in good, "trades": len(tl), "R": sum(t["R"] for t in tl),
-                     "trade_list": tl,
+                     "trade_list": tl, "in_play": ip,
+                     "trend_align": trend_alignment(bars, day, cfg["opening_range_min"]),
                      "character": day_character(byd[day], [byd[d] for d in days[max(0, i - 10):i]])})
     if not rows:                                  # weekend / holiday: nothing traded, write nothing
         log(f"LAB {market} {day}: no candles for that day (market closed)")
@@ -122,6 +144,8 @@ def run_lab(market: str, day: dt.date | None = None, names: list[str] | None = N
     s = summarise(rows, picks)
     s.update({"market": market, "day": day.isoformat(), "picked": picks})
     s["modes"] = mode_stats(modes)
+    s["pickers"] = picker_compare(rows, max_names(market), PICKERS,
+                                  skip=CANADA_DUAL if market == "US" else ())
     d = DATA_DIR / "lab"
     d.mkdir(parents=True, exist_ok=True)
     (d / f"{market}-{day.isoformat()}.json").write_text(json.dumps({"summary": s, "rows": rows}, indent=1,
@@ -133,7 +157,7 @@ def run_lab(market: str, day: dt.date | None = None, names: list[str] | None = N
                 f"- auto-pick {picks or 'none'} -> {s['picks_R']}R {s['picks']}\n"
                 f"- best {s['best']}\n- worst {s['worst']}\n"
                 f"- calls {s['calls']}, puts {s['puts']}\n- by day type {s['by_day_type']}\n"
-                f"- picks by rule set {s.get('modes')}\n")
+                f"- picks by rule set {s.get('modes')}\n- pickers (paper re-pick) {s.get('pickers')}\n")
     log(json.dumps(s, default=str))
     return s
 
@@ -160,6 +184,11 @@ def week_report(market: str | None = None, days: int = 7) -> str:
             mt["trades"] += v["trades"]
             mt["wins"] += round(v["trades"] * v["win_pct"] / 100)
             mt["R"] += v["R"]
+        for pk, v in (s.get("pickers") or {}).items():
+            pt = t.setdefault("pickers", {}).setdefault(pk, {"trades": 0, "wins": 0, "R": 0.0})
+            pt["trades"] += v["trades"]
+            pt["wins"] += v["wins"]
+            pt["R"] += v["R"]
         lines.append(f"{m} {day}: picks {s['picks_R']:+.2f}R  avg name {s['avg_R_per_name']:+.2f}R  "
                      f"by type {s['by_day_type']}")
     for m, t in tot.items():
@@ -168,6 +197,9 @@ def week_report(market: str | None = None, days: int = 7) -> str:
         for mode, v in t.get("modes", {}).items():
             wr = round(100 * v["wins"] / v["trades"]) if v["trades"] else 0
             lines.append(f"{m} picks, {mode} rules: {v['trades']} trades, {wr}% won, {v['R']:+.2f}R")
+        for pk, v in t.get("pickers", {}).items():
+            wr = round(100 * v["wins"] / v["trades"]) if v["trades"] else 0
+            lines.append(f"{m} picker {pk} (paper re-pick): {v['trades']} trades, {wr}% won, {v['R']:+.2f}R")
     return "\n".join(lines) or "no lab days yet"
 
 

@@ -224,6 +224,34 @@ def in_play_score(bars: list[dict], vols: dict, day: dt.date, or_minutes: int) -
             "rvol": round(rvol, 2)}
 
 
+def trend_alignment(bars: list[dict], day: dt.date, or_minutes: int) -> int:
+    """+1 if today's opening-range move points the same way as the last 10 days' drift, -1 if
+    against, 0 if either is flat or there is not enough history. Pure (tested)."""
+    days = sorted({b["time"].date() for b in bars if b["time"].date() < day})[-10:]
+    today = [b for b in bars if b["time"].date() == day][:max(1, or_minutes // 5)]
+    if len(days) < 5 or not today:
+        return 0
+    first = [b for b in bars if b["time"].date() == days[0]][-1]["close"]
+    last = [b for b in bars if b["time"].date() == days[-1]][-1]["close"]
+    drift, move = last - first, today[-1]["close"] - today[0]["open"]
+    return 0 if drift == 0 or move == 0 else (1 if (drift > 0) == (move > 0) else -1)
+
+
+# PAPER-ONLY picker comparison (never used to choose live trades). Dec 2026 picker study: adding
+# +1/-1 for "opening range moves with the 10-day trend" beat the current picker in India (top 3
+# +30.4R vs +19.9R, top 5 +48.2R vs +39.6R over 54 days) but lost in the US (+12.6R vs +21.3R).
+# After 90 combinations that could be luck, so the daily lab tracks it on new days first.
+PICKERS = {"current": lambda r: r["score"],
+           "trend10": lambda r: r["score"] + r.get("trend_align", 0)}
+
+
+def lab_picks(rows: list[dict], n: int, key) -> list[str]:
+    """Top `n` names by `key` among rows with normal volume (>= MIN_RVOL). Pure (tested).
+    rows: {"underlying", "score", "rvol", "trend_align"}."""
+    ok = [r for r in rows if r.get("rvol", 1.0) >= MIN_RVOL]
+    return [r["underlying"] for r in sorted(ok, key=key, reverse=True)[:n]]
+
+
 def one_lot_risk(und: str, spot: float, iv_pct: float, capital_cfg: dict, master: list[dict],
                  now: dt.datetime) -> tuple[float, str]:
     """Money one lot would risk at the stop, for the contract the Autopilot would buy now."""
