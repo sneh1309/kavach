@@ -24,3 +24,13 @@ def test_reported_session_is_not_run_twice():
 def test_runner_is_paper_only():
     src = (pathlib.Path(__file__).parents[1] / "tools" / "week_runner.py").read_text(encoding="utf-8")
     assert '"--paper"' in src and "--live" not in src.replace("never passes --live", "")
+
+
+def test_session_that_ended_at_square_off_is_not_restarted():
+    # 16 Dec 2026: India squared off at 15:15 IST and was restarted twice (old check: 15:25)
+    day = dt.date(2026, 12, 16)
+    ist = wr.IST
+    assert wr.finished_normally("IN", day, dt.datetime(2026, 12, 16, 15, 15, 5, tzinfo=ist))
+    assert not wr.finished_normally("IN", day, dt.datetime(2026, 12, 16, 12, 0, tzinfo=ist))   # crashed midday
+    assert wr.finished_normally("US", day, dt.datetime(2026, 12, 16, 15, 45, 10, tzinfo=wr.ET))
+    assert not wr.finished_normally("US", day, dt.datetime(2026, 12, 16, 11, 0, tzinfo=wr.ET))

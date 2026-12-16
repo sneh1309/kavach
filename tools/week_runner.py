@@ -34,6 +34,17 @@ def plan(first: dt.date, last: dt.date) -> list[tuple]:
     return sorted(out)
 
 
+# When a normal session ends by itself: India squares off at 15:15 IST, the US at 15:45 ET.
+# (16 Dec 2026: the check used "10 min before 15:35", so a finished India day was restarted twice.)
+SQUARE_OFF = {"IN": (dt.time(15, 15), IST), "US": (dt.time(15, 45), ET)}
+
+
+def finished_normally(market: str, day: dt.date, now: dt.datetime) -> bool:
+    """Pure (tested): the session stopped at or after its square-off, so do not restart it."""
+    t, tz = SQUARE_OFF[market]
+    return now >= dt.datetime.combine(day, t, tz) - dt.timedelta(minutes=2)
+
+
 def reported(log_text: str, market: str, day: dt.date) -> bool:
     return f"REPORT {market} {day}" in log_text
 
@@ -51,11 +62,11 @@ def call(args):
                                creationflags=NO_WINDOW, env=ENV)
 
 
-def run_session(market, close):
+def run_session(market, day):
     code = -1
     for attempt in range(1, 5):
         code = call(["autotrade", "--auto", "--market", market, "--paper"])
-        if dt.datetime.now(dt.timezone.utc) >= close - dt.timedelta(minutes=10):
+        if finished_normally(market, day, dt.datetime.now(dt.timezone.utc)):
             return code
         say(f"{market} session stopped before the close (exit {code}, attempt {attempt}) - restarting in 5 min")
         time.sleep(300)
@@ -80,7 +91,7 @@ def main():
             say(f"next: {market} {day} starts {start.astimezone(ET):%a %H:%M} ET")
             time.sleep(wait)
         say(f"START {market} {day}")
-        code = run_session(market, close)
+        code = run_session(market, day)
         rest = (close - dt.datetime.now(dt.timezone.utc)).total_seconds()
         if rest > 0:                                   # the lab needs the full day's candles
             time.sleep(rest)
