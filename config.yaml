@@ -164,6 +164,8 @@ auto:
                                    # halves; US 3 lost in the first half, so the US stays at 2.
   universe: all                  # all = every F&O stock + indices (India) and ~50 US/Canadian names.
                                  # Names without a tested edge trade on PAPER only. tested = edge names only.
+  form_days: 5                   # sit the day out while the picks lost over the last 5 trading days (the
+                                 # daily lab keeps scoring them, so trading resumes by itself). 0 = off.
 
 llm:
   enabled: true

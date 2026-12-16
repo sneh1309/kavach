@@ -138,6 +138,26 @@ modelled premiums), stores what was known at the end of the opening range, then 
   list. In the US only ranks 1-3 of the tradable names were above average; ranks 4-10 were
   about zero. The weak US week (-5.7R over 5 days) is inside the backtest's normal drawdown.
 
+### Sitting out losing streaks (Dec 2026)
+
+After two losing paper weeks (14 trades, US -$585, India -Rs1,671) the live trades were checked
+against the replay of the same picks: they matched, so this was the rules losing, not an execution bug.
+Over 11 weeks the picks made money but in streaks (weeks 40, 46, 49 and 50 lost in both markets).
+
+The auto-pick now sits the day out while its picks lost over the last 5 trading days
+(`auto.form_days: 5`, 0 = off). The daily lab keeps replaying the picks on those days, so trading
+resumes by itself once they turn positive. 54 days, paper, modelled premiums:
+
+| Test | Always trade | Sit out losing streaks |
+|---|---|---|
+| US top 2 (no Canadian names) | +12.1R, worst dip 4.9R, 47 days | +13.3R, worst dip 2.5R, 28 days |
+| US top 3 (no Canadian names) | +20.3R, 6.1R | +18.1R, 3.3R |
+| India top 3 | +21.9R, 4.4R | +22.7R, 1.4R |
+| India top 5 | +43.7R, 3.8R | +31.9R, 3.2R |
+
+It mainly shortens losing stretches; it does not raise the win rate, and in some tests it gives up
+profit. Also checked and not changed: entry hour (India 9:xx entries lost -4.2R on 9 trades, too few to act on).
+
 ## Overnight holding: strict on purpose
 
 The Autopilot holds a position overnight **only if all** of these are true at 15:15:

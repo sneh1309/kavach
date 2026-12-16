@@ -45,6 +45,11 @@ def finished_normally(market: str, day: dt.date, now: dt.datetime) -> bool:
     return now >= dt.datetime.combine(day, t, tz) - dt.timedelta(minutes=2)
 
 
+def sat_out(log_text: str, market: str) -> bool:
+    """Pure (tested): the session chose to sit the day out (recent losing streak) - not a crash."""
+    return f"SITTING OUT {market} today" in log_text
+
+
 def reported(log_text: str, market: str, day: dt.date) -> bool:
     return f"REPORT {market} {day}" in log_text
 
@@ -67,6 +72,9 @@ def run_session(market, day):
     for attempt in range(1, 5):
         code = call(["autotrade", "--auto", "--market", market, "--paper"])
         if finished_normally(market, day, dt.datetime.now(dt.timezone.utc)):
+            return code
+        text = open(LOG, encoding="utf-8", errors="ignore").read()
+        if sat_out(text[text.rfind(f"START {market} {day}"):], market):
             return code
         say(f"{market} session stopped before the close (exit {code}, attempt {attempt}) - restarting in 5 min")
         time.sleep(300)

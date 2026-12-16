@@ -457,6 +457,41 @@ def auto_settings() -> dict:
     return {"max_underlyings": 2, **(settings().get("auto") or {})}
 
 
+# ------------------------------------------------------------------------------ recent form (sit out losing streaks)
+# Dec 2026 study (54 days, the picker's real choices, paper, modelled premiums): trading only when the
+# picks made money over the previous 5 trading days kept the profit and cut the worst losing stretch
+# (US top 2: +13.3R vs +12.1R, drawdown 2.5R vs 4.9R; India top 3: +22.7R vs +21.9R, 1.4R vs 4.4R) on
+# ~40% fewer days. The daily lab keeps replaying the picks on sat-out days, so trading resumes by itself.
+FORM_MIN_DAYS = 3          # fewer lab days than this (fresh install, holidays) -> trade as normal
+
+
+def form_from_lab(summaries: list[dict], before: dt.date, days: int) -> tuple[float, int]:
+    """Pure (tested): total R of the picker over the last `days` lab days before `before`.
+    Uses the lab's paper re-pick of the current picker when present (made every day, traded or not),
+    else what the live picks made."""
+    rows = sorted((s for s in summaries if dt.date.fromisoformat(s["day"]) < before), key=lambda s: s["day"])
+    rows = rows[-days:]
+    r = sum(((s.get("pickers") or {}).get("current") or {}).get("R", s.get("picks_R", 0.0)) for s in rows)
+    return round(r, 2), len(rows)
+
+
+def should_trade(form_r: float, n_days: int) -> bool:
+    """Pure (tested): sit out while the picks lost (or broke even) over the recent days."""
+    return n_days < FORM_MIN_DAYS or form_r > 0
+
+
+def recent_form(market: str, today: dt.date) -> tuple[float, int]:
+    from .config import DATA_DIR
+    d = DATA_DIR / "lab"
+    out = []
+    for p in sorted(d.glob(f"{market}-20*.json")) if d.exists() else []:
+        try:
+            out.append(json.loads(p.read_text(encoding="utf-8"))["summary"])
+        except Exception:
+            continue
+    return form_from_lab(out, today, int(auto_settings().get("form_days", 5)))
+
+
 def rank_with_retry(rank, say, tries: int = 15, wait_s: float = 180, sleep=time.sleep) -> list[dict]:
     """The data feed is sometimes late (10 Dec: no India candles at all at 09:46, so the whole day was
     skipped). An empty ranking means "no data yet", not "nothing moving": wait and fetch again.
@@ -513,6 +548,13 @@ def run_auto(market: str, force_paper: bool = False) -> None:
     if earlier:          # restarted mid-day: keep today's names, so their positions and P&L carry on
         say(f"RESTARTED: keeping today's picks {', '.join(earlier)} (open positions and day P&L are restored)")
         return _trade_picks(market, list(earlier), force_paper, now, say)
+    if int(auto_settings().get("form_days", 5)):
+        form_r, n = recent_form(market, now.date())
+        if not should_trade(form_r, n):
+            say(f"SITTING OUT {market} today: the picks made {form_r:+.2f}R over the last {n} trading days. "
+                f"The lab keeps replaying them after each close; trading resumes once that turns positive.")
+            return
+        say(f"recent form: picks {form_r:+.2f}R over the last {n} lab days - trading")
     wait_until = max(research_cfg(u)["opening_range_min"] for u in names[:50] + good)
     start = dt.datetime.combine(now.date(), hm(prof["open"]), tzinfo=tz) + dt.timedelta(minutes=wait_until + 1)
     if dt.datetime.now(tz) < start:

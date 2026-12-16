@@ -34,3 +34,8 @@ def test_session_that_ended_at_square_off_is_not_restarted():
     assert not wr.finished_normally("IN", day, dt.datetime(2026, 12, 16, 12, 0, tzinfo=ist))   # crashed midday
     assert wr.finished_normally("US", day, dt.datetime(2026, 12, 16, 15, 45, 10, tzinfo=wr.ET))
     assert not wr.finished_normally("US", day, dt.datetime(2026, 12, 16, 11, 0, tzinfo=wr.ET))
+
+
+def test_sitting_out_is_not_a_crash():
+    log = "[Wed 09:20 ET] START US 2026-12-16\n[10:01:00] SITTING OUT US today: the picks made -1.98R ...\n"
+    assert wr.sat_out(log, "US") and not wr.sat_out(log, "IN")
