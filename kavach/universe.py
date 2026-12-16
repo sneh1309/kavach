@@ -467,11 +467,16 @@ FORM_MIN_DAYS = 3          # fewer lab days than this (fresh install, holidays) 
 
 def form_from_lab(summaries: list[dict], before: dt.date, days: int) -> tuple[float, int]:
     """Pure (tested): total R of the picker over the last `days` lab days before `before`.
-    Uses the lab's paper re-pick of the current picker when present (made every day, traded or not),
-    else what the live picks made."""
+    Uses what the live picks made on days the agent picked names (the paper re-pick can differ: it can't
+    see live option liquidity), else the lab's paper re-pick of the current picker (sat-out days)."""
     rows = sorted((s for s in summaries if dt.date.fromisoformat(s["day"]) < before), key=lambda s: s["day"])
     rows = rows[-days:]
-    r = sum(((s.get("pickers") or {}).get("current") or {}).get("R", s.get("picks_R", 0.0)) for s in rows)
+
+    def day_r(s):
+        if s.get("picked"):
+            return s.get("picks_R", 0.0)
+        return ((s.get("pickers") or {}).get("current") or {}).get("R", s.get("picks_R", 0.0))
+    r = sum(day_r(s) for s in rows)
     return round(r, 2), len(rows)
 
 
