@@ -70,3 +70,11 @@ def test_week_report_rolls_up_pickers(tmp_path, monkeypatch):
     rep = lab.week_report("IN")
     assert "picker current (paper re-pick): 2 trades, 50% won, -0.50R" in rep
     assert "picker trend10 (paper re-pick): 4 trades, 25% won, +0.50R" in rep
+
+
+def test_lab_re_pick_skips_names_the_balance_cannot_afford():
+    # 17 Dec India: the re-pick chose SIEMENS/CGPOWER/PATANJALI, all too big for the live balance
+    rows = [{"underlying": "SIEMENS", "score": 3.0, "rvol": 1.5, "affordable": False},
+            {"underlying": "JIOFIN", "score": 2.4, "rvol": 2.3, "affordable": True},
+            {"underlying": "ALKEM", "score": 2.3, "rvol": 1.6}]                   # older rows: no flag
+    assert lab_picks(rows, 2, PICKERS["current"]) == ["JIOFIN", "ALKEM"]

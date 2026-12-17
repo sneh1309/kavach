@@ -94,8 +94,8 @@ def run_lab(market: str, day: dt.date | None = None, names: list[str] | None = N
     from .angelone import scrip_master
     from .config import DATA_DIR
     from .autotrader import CANADA_DUAL
-    from .universe import (COMPARE_MODES, PICKERS, batch_histories, in_play_score, lab_picks, max_names,
-                           qualified, research_cfg, tradable, trend_alignment)
+    from .universe import (COMPARE_MODES, PICKERS, affordable_at_open, batch_histories, in_play_score, lab_picks,
+                           max_names, paper_balance, qualified, research_cfg, tradable, trend_alignment)
 
     tz = MARKETS[market]["tz"]
     day = day or dt.datetime.now(tz).date()
@@ -105,6 +105,8 @@ def run_lab(market: str, day: dt.date | None = None, names: list[str] | None = N
     log(f"LAB {market} {day}: replaying {len(names)} names (paper, modelled premiums)")
     hist = batch_histories(names, market, period="20d")
     master = scrip_master()
+    from .autopilot import autopilot_cfg
+    balance = paper_balance(market, autopilot_cfg("NIFTY" if market == "IN" else "SPY")["capital"])
     rows = []
     modes = {"current": [], **{m: [] for m in COMPARE_MODES}}      # the day's picks under both rule sets
     for und in names:
@@ -134,6 +136,12 @@ def run_lab(market: str, day: dt.date | None = None, names: list[str] | None = N
                 except Exception as e:
                     log(f"  {und}: {mode} replay skipped ({e})")
         ip = in_play_score(bars, vols, day, cfg["opening_range_min"])
+        if ip:
+            try:
+                ip = {**ip, "affordable": affordable_at_open(und, bars, ivs, day, cfg, master,
+                                                             balance, market)}
+            except Exception as e:
+                log(f"  {und}: affordability check skipped ({str(e)[:60]})")
         rows.append({"und": und, "edge": und in good, "trades": len(tl), "R": sum(t["R"] for t in tl),
                      "trade_list": tl, "in_play": ip,
                      "trend_align": trend_alignment(bars, day, cfg["opening_range_min"]),

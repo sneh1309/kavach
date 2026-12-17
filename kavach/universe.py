@@ -259,10 +259,24 @@ PICKERS = {"current": lambda r: r["score"],
 
 
 def lab_picks(rows: list[dict], n: int, key) -> list[str]:
-    """Top `n` names by `key` among rows with normal volume (>= MIN_RVOL). Pure (tested).
-    rows: {"underlying", "score", "rvol", "trend_align"}."""
-    ok = [r for r in rows if r.get("rvol", 1.0) >= MIN_RVOL]
+    """Top `n` names by `key` among rows with normal volume (>= MIN_RVOL) that the balance can afford,
+    like the live pick. Pure (tested). rows: {"underlying", "score", "rvol", "trend_align", "affordable"}."""
+    ok = [r for r in rows if r.get("rvol", 1.0) >= MIN_RVOL and r.get("affordable", True)]
     return [r["underlying"] for r in sorted(ok, key=key, reverse=True)[:n]]
+
+
+def affordable_at_open(und: str, bars: list[dict], ivs: dict, day: dt.date, cfg: dict, master: list[dict],
+                       balance: float, market: str) -> bool:
+    """Would the live pick have afforded `und` on `day`? Same check as rank_movers, priced at the end
+    of the opening range (17 Dec: the lab re-picked SIEMENS/CGPOWER/PATANJALI, all too big live)."""
+    tz = MARKETS[market]["tz"]
+    at = dt.datetime.combine(day, hm(MARKETS[market]["open"]), tzinfo=tz) + dt.timedelta(minutes=cfg["opening_range_min"])
+    today = [b for b in bars if b["time"].date() == day and b["time"] <= at] or [b for b in bars if b["time"].date() == day]
+    if not today:
+        return True
+    iv = ivs.get(day) or ivs.get(max([d for d in ivs if d <= day], default=day)) or 20.0
+    risk, _ = one_lot_risk(und, today[-1]["close"], iv, cfg, master, at)
+    return risk <= AFFORD_HEADROOM * balance * cfg["risk_per_trade_pct"] / 100
 
 
 def one_lot_risk(und: str, spot: float, iv_pct: float, capital_cfg: dict, master: list[dict],
